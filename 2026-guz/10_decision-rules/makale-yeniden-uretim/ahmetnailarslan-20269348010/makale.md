@@ -110,19 +110,3 @@ Dropout / diğer, yalnızca 1. dönem bilgisi (Bölüm 9'daki B kurulumu). Böl�
 Makalenin ana sayıları (CORELS 0,665 ve COMPAS 0,660) yeniden üretildi; birkaç kurallı bir liste kara kutu puanla aynı doğruluğu veriyor. Kıyaslamada CORELS kazanan değil, **eşit doğrulukta en kısa** modeldir. En önemli bulgu, en iyilik kanıtının veriyi tanımlama kararlarını (yaş, kutular, λ) kapsamaması ve bootstrap altında listenin %40'ının değişmesidir.
 
 **Sınırlılıklar:** C4.5, SBRL ve NYPD/NYCLU yok. Tek kat bölmesi (makaledeki gibi). Yaş tanımı çıkarımdır. Öncül kutularının etkisi ayrıca ölçülmedi.
-
-## Savunma soruları
-
-**1. CORELS neden "kanıtlı en iyi"?** Arama, alt sınırı bugünkü en iyiden kötü olan bütün önekleri güvenle eler; kalan önek bitince en iyisi kanıtlanmış olur.
-
-**2. Hangi sınırlar kullanıldı?** Hiyerarşik alt sınır ve ileri bakış, öncül desteği (≥ λ), eşdeğer noktalar ve permütasyon. Eşdeğer noktalar: aynı öznitelikli ama farklı etiketli kişiler hiçbir listeyle ayrılamaz.
-
-**3. λ ne demek?** Her ek kural hatayı en az λ kadar azaltmalı. λ = 0,005 ve N = 6.217'de yaklaşık 31 kişi.
-
-**4. Irk modelde yokken neden FPR farkı var?** Sabıka ve yaş ırkla ilişkili. Özniteliği çıkarmak eşit hata oranı sağlamaz.
-
-**5. Sonucunuz makaleyle neden tam aynı değil?** Katlar rastgele ve yaş tanımı yazılmamış. Tarama yaşı λ = 0,005'i tutuyor, ham yaş λ = 0,02'yi; ikisini de raporladım.
-
-**6. Kendi verinizde ne oldu?** İki kural 0,818; en iyi model 0,840. Ama λ = 0,02'de en iyilik kanıtlanamadı.
-
-**7. Liste kararlı mı?** Üç ana kural bootstrap'ta %74–83 görülüyor, ama listenin tamamı yalnızca %60 aynı. Kuralları tek tek yorumlamak, listeyi "gerçek" saymaktan güvenli.
