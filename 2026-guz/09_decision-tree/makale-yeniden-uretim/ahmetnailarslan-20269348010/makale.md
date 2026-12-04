@@ -192,19 +192,3 @@ A 2. dönemin, B 1. dönemin satırları çıkarılarak yeniden çalıştırıld
 **GOSDT neden değil?** Önce GOSDT (Lin ve ark., 2020) düşünüldü; sonuçları tabloda değil grafikte verildiği ve değerler yaklaşık okunacağı için sayısal tabloları olan bu makale seçildi.
 
 **Sınırlılıklar:** NN, SVM ve Tablo 6 yok. Makalenin verisi iki okul, 2005–2006. Bootstrap oranları 100 örneğe dayanır ve eşik değerinde tam eşleşme arar; "yakın eşik" ayrı sayılır. UCI 697'de rastgele katlar kullanıldı.
-
-## Savunma soruları
-
-**1. Ağacı neden hazır kütüphaneden almadınız?** scikit-learn kategorik öznitelikte alt küme bölünmesi yapmaz ve `rpart`'ın cp budamasını uygulamaz. `Mjob ∈ {teacher, other}` kuralı ancak alt küme bölünmesiyle bulunabilir.
-
-**2. cp = 0,01 ne demek?** Budama R(T) + α|T| değerini en küçük yapar; α = cp × kökün riski. Sınıflamada risk yanlış sınıflanan örnek sayısı, regresyonda kareler toplamıdır. Bir bölünme riski kök riskinin en az %1'i kadar azaltmıyorsa tutulmaz.
-
-**3. Bölünmede Gini, budamada yanlış sınıflama neden?** Gini, sınıfı değiştirmeyen ama saflığı artıran bölünmeleri de görür ve sonraki bölünmelere yol açar. Budama ise asıl hedefe, hataya bakar. `rpart` varsayılanı da budur.
-
-**4. NV nasıl ağacı geçebiliyor?** G2, G3'ün çok iyi bir tahmini. Ağaç az veride bu ilişkiyi basamaklarla yaklaşık öğrenir; NV ise ilişkiyi doğrudan kullanır.
-
-**5. Sonuçlar neden birebir değil?** Katlar rastgele ve makalenin ayarları tam yazılmamış. Rastgelelik içermeyen NV'nin 18/18 tutması verinin ve görev tanımlarının doğru olduğunu gösterir.
-
-**6. Kendi verinizde iddialar tuttu mu?** Dördün üçü tuttu, biri tutmadı. A > B > C 6/6; ağaç tabanlılar 6/6 (hepsinde RF); kökte dönem başarısı var ve 3–5 öznitelik yetiyor. İddia 2 tutmadı: NV ikilide 83,5'e karşı DT 85,7; 3 sınıfta 63,7'ye karşı 73,5. Kayıt kusuru olan 180 öğrenci çıkarılınca da böyle.
-
-**7. Ağaç kararsızsa Şekil 4'teki kuralları yorumlamak ne kadar güvenli?** Üstteki not bölünmeleri için güvenli: kök bölünmesi %80–100 aynı. Alttaki kurallar için değil: `Mjob` %43, `reason` %38, `goout` %10 bootstrap ağacında kullanılıyor ve aynı öznitelik kümesi en çok %10 tekrarlanıyor. Bu kurallar hipotez olarak okunmalı, nedensel sonuç olarak değil.
