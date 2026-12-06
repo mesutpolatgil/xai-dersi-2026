@@ -150,7 +150,7 @@ canvas.chart{width:100%;display:block}
 <div class="cols c2">
 <div class="panel">
 <h2>Embedding haritası</h2>
-<p class="note">200 görüntünün embedding'i, t-SNE ile 2 boyuta indirildi. Renk = gerçek sınıf. Yıldız = sınıf metninin embedding'i. Fareyle noktanın üstüne gelin.</p>
+<p class="note">200 görüntünün embedding'i, t-SNE ile 2 boyuta indirildi. Renk = gerçek sınıf. Yıldız = sınıf metninin embedding'i. Fareyle noktanın üstüne gelin. Uyarı: t-SNE kümeleri olduğundan daha ayrık gösterebilir. Ayrıca görüntü ve metin embedding'leri arasındaki sabit kayma (modality gap) çizimden önce çıkarıldı.</p>
 <div class="mapwrap"><canvas id="e-map" class="chart" height="520"></canvas><div class="tip" id="e-tip"></div></div>
 <div class="legend" id="e-mapleg"></div>
 </div>
@@ -171,6 +171,26 @@ canvas.chart{width:100%;display:block}
 <p class="take">Embedding bir görüntünün anlamını taşıyan vektördür. Arama, öneri, sınıflandırma ve vision-language modelleri aynı vektörü kullanır. Bu yüzden embedding'e yapılan bir saldırı bu sistemlerin hepsini etkiler.</p>
 </section>
 
+<!-- 1b GALERİ -->
+<section class="view" id="v-galeri">
+<p class="kicker">1b · Eğitim verisi · Imagenette train</p>
+<h1>Model bir görüntüyü nasıl embedding'e çeviriyor?</h1>
+<p class="idea">Imagenette eğitim kümesinden 12 görüntü. Her kartta görüntü ve altında 512 sayılık embedding'i var (16 satır × 32 sütun renkli kare: kırmızı pozitif, mavi negatif). Desenler göz ile kolay ayırt edilmez; benzerliği kosinüs ölçer: İki köpek arasında 0,78, farklı sınıflar arasında ortalama 0,28. Bir karta tıklayın: Modelin o görüntüyü katman katman nasıl yorumladığını görün.</p>
+<div class="cols c2">
+<div class="panel"><div id="g-kart" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px"></div></div>
+<div class="panel">
+<div class="figs"><div class="fig"><img id="g-img" width="150" height="150"><span class="cap" id="g-cap"></span></div><div style="flex:1;min-width:220px"><h3>Sınıf metinlerine benzerlik (cos)</h3><div class="bars" id="g-bars"></div></div></div>
+<h3 style="margin-top:12px">Embedding (512 sayı)</h3><div class="strip" id="g-strip"></div>
+<h3 style="margin-top:12px">En benzer eğitim görüntüleri</h3><div class="thumbs" id="g-nn"></div>
+</div>
+</div>
+<div class="cols c11">
+<div class="panel"><h2>Katman katman yorum</h2><p class="note">Her katmanın çıkışındaki CLS token'ını son katmanın ln_post ve izdüşüm adımlarından geçirdik ve sınıf metinleriyle karşılaştırdık (logit lens benzeri bir okuma). Çizgi: doğru sınıfın olasılığı. Alttaki etiketler: o katmanda en olası sınıf.</p><canvas id="g-kat" class="chart" height="300"></canvas><div id="g-katet" class="note" style="display:flex;flex-wrap:wrap;gap:4px 10px"></div></div>
+<div class="panel"><h2>12 görüntü arasındaki kosinüs benzerliği</h2><canvas id="g-mat" width="520" height="440" style="max-width:100%"></canvas></div>
+</div>
+<p class="take">İlk katmanlarda CLS token'ı henüz sınıf bilgisini taşımaz. Sınıf bilgisi çoğu görüntüde son üç katmanda ortaya çıkar. Uyarı: Bu okuma erken katmanlarda gürültülüdür, çünkü izdüşüm yalnızca son katman için eğitildi. Son embedding, görüntünün anlamını özetleyen vektördür.</p>
+</section>
+
 <!-- 2 DİFÜZYON -->
 <section class="view" id="v-dif">
 <p class="kicker">2 · Difüzyon · CIFAR-10 · google/ddpm-cifar10-32</p>
@@ -183,7 +203,7 @@ canvas.chart{width:100%;display:block}
 </div>
 <div class="panel">
 <h2>DiffPure: saldırıyı gürültüyle boğ, difüzyonla temizle</h2>
-<div class="flow"><span>x + δ</span><i>→</i><span>t* = <span id="d-ts"></span> adım gürültü ekle</span><i>→</i><span>difüzyon modeliyle temizle</span><i>→</i><span>CLIP ile sınıflandır</span></div>
+<div class="flow"><span>x + δ</span><i>→</i><span>tek adımda t* = <span id="d-ts"></span> düzeyinde gürültü ekle (T = 1000)</span><i>→</i><span>difüzyon modeliyle <span id="d-ts2"></span> adımda temizle</span><i>→</i><span>CLIP ile sınıflandır</span></div>
 <div class="galhead">Bir CIFAR-10 görüntüsü seçin</div>
 <div class="gal cifar" id="d-gal"></div>
 <div class="cols c2" style="margin:0">
@@ -211,9 +231,9 @@ canvas.chart{width:100%;display:block}
 <div class="legend"><span><b>A<sub>l</sub></b> l. katmanın attention matrisi</span><span><b>∇A</b> skorun A'ya göre gradyanı</span><span><b>E<sub>h</sub></b> head ortalaması</span></div>
 </div>
 <div class="panel"><h2>Tek patch saldırısı</h2>
-<p class="note">Yalnızca bir patch (görüntünün %2'si) sınırsız değiştirilir. 100 görüntü, PGD 20 adım. Patch üç şekilde seçildi:</p>
-<div class="bars" id="v-yama" style="margin-top:10px"></div>
-<p class="take" style="font-size:.98rem">Tek bir patch modeli çoğu zaman kandırır. Relevancy map'inin seçtiği patch, rastgele patch'ten belirgin olarak daha etkili değildir: Açık tek bir bölgede değil, modelin genelindedir.</p>
+<p class="note">Yalnızca bir patch (görüntünün %2'si) değiştirilir. 100 görüntü, PGD 20 adım. Patch üç şekilde seçildi. Sınırsız saldırıda üçü de tavana yakındır, bu yüzden perturbation'ı sınırlı (ε) tutarak da ölçtük. Köşeli parantez: %95 güven aralığı.</p>
+<div id="v-yama" style="margin-top:10px"></div>
+<p class="take" style="font-size:.98rem" id="v-take"></p>
 </div>
 </div>
 </section>
@@ -236,7 +256,7 @@ canvas.chart{width:100%;display:block}
 </div>
 <div class="panel"><h2>Sınıf olasılıkları (CLIP)</h2><div class="bars" id="t-bars"></div></div>
 </div>
-<div class="panel"><h2>100 görüntüde sonuç</h2><div class="wrapx"><table class="t" id="t-tab"></table></div>
+<div class="panel"><h2>100 görüntüde sonuç</h2><div class="wrapx"><table class="t" id="t-tab"></table></div><p class="note" id="t-ist"></p>
 <p class="take">Relevancy map yazının üstünde parlar. Model yazıyı <b>nesneden daha önemli</b> bir kanıt olarak kullanır. Dikkat: L∞ saldırılarına karşı eğitilen FARE, yazıya karşı <b>daha zayıftır</b>. Bir tür robustness başka bir türü garanti etmez.</p></div>
 </section>
 
@@ -310,13 +330,13 @@ canvas.chart{width:100%;display:block}
 <h1>Robust embedding: FARE ve TeCoA</h1>
 <div class="cols c11">
 <div class="panel"><h2>Kayıp fonksiyonları</h2>
-<p class="note">TeCoA (Mao ve ark. 2023): etiketli adversarial fine-tuning</p>
+<p class="note">TeCoA (Mao ve ark. 2023): etiketli adversarial fine-tuning. Kullanılan ağırlıklar: Schlarmann ve ark. (2024) tarafından aynı yöntemle yeniden eğitilen model (ε = 4/255).</p>
 <div class="formula">min<sub>θ</sub> E max<sub>‖δ‖∞≤ε</sub> CE( cos(E<sub>θ</sub>(x+δ), T), y )</div>
 <p class="note" style="margin-top:10px">FARE (Schlarmann ve ark. 2024): etiketsiz, embedding'i yerinde tut</p>
 <div class="formula" style="border-left-color:var(--ok)">min<sub>θ</sub> E max<sub>‖z−x‖∞≤ε</sub> ‖ E<sub>θ</sub>(z) − E<sub>orijinal</sub>(x) ‖²</div>
 <div class="legend"><span><b>T</b> sınıf metinlerinin embedding'leri</span><span><b>E<sub>orijinal</sub></b> değişmeyen orijinal CLIP</span></div>
 </div>
-<div class="panel"><h2>Untargeted PGD altında doğruluk (100 görüntü, 10 adım)</h2><canvas id="s-chart" class="chart" height="300"></canvas><div class="legend" id="s-leg"></div></div>
+<div class="panel"><h2>Untargeted PGD altında doğruluk (100 görüntü)</h2><p class="note">Kalın çizgi ve noktalar: güçlü saldırı (30 adım CE, sonra dayanan görüntülere 30 adım CW; görüntü ikisinden birine yenilirse yanlış sayılır). Dikey çizgi: %95 aralık. Kesikli çizgi: ilk ölçüm (10 adım, yalnızca CE). Güçlü saldırı CPU süresi nedeniyle yalnızca bazı ε değerlerinde ölçüldü.</p><canvas id="s-chart" class="chart" height="300"></canvas><div class="legend" id="s-leg"></div></div>
 </div>
 <div class="panel"><h2>Özet tablo</h2><div class="wrapx"><table class="t" id="s-tab"></table></div>
 <p class="note" id="s-transfer"></p>
@@ -332,6 +352,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const PAL=['#4E79A7','#F28E2B','#E15759','#76B7B2','#59A14F','#EDC948','#B07AA1','#FF9DA7','#9C755F','#BAB0AC'];
 const VIEWS=[['emb','Embedding nedir?','Vektör, harita, arama','Bir görüntünün 512 sayısı, benzerlik matrisi ve embedding haritası.'],
+['galeri','Eğitim görüntüleri','12 embedding, katman katman','Model eğitim görüntülerini nasıl 512 sayıya çeviriyor?'],
 ['dif','Difüzyon','İleri/ters süreç, DiffPure','Gürültü ekleme, üretim ve DiffPure ile purification.'],
 ['vit','Transformer','Patch\'ler, relevancy map','ViT görüntüyü nasıl işler? Tek patch saldırısı.'],
 ['tipo','Tipografik saldırı','Gradyansız','Görüntüye bir kelime yazmak embedding\'i değiştirir.'],
@@ -383,9 +404,24 @@ $('#e-mapleg').innerHTML=TR.map((t,i)=>`<span style="color:${PAL[i]}">● ${t}</
 $('#e-ici').textContent=D.d1.sinif_ici.toFixed(2);$('#e-arasi').textContent=D.d1.siniflar_arasi.toFixed(2);$('#e-acc').textContent=pct(D.d1.acc_clip);embCiz();}
 function araCiz(){const q=D.d1.arama[+$('#e-q').value];$('#e-qres').innerHTML=q.sonuc.map((j,k)=>`<div class="th"><img src="${IMG['th'+j]}">${TR[D.d1.etiket[j]]}<span class="mono">${q.skor[k].toFixed(3)}</span></div>`).join('');}
 
+/* ---------- 1b GALERİ ---------- */
+let gSec=0;
+function galInit(){const g=D.d7;$('#g-kart').innerHTML=g.etiket.map((y,k)=>`<div class="gk" data-k="${k}" style="cursor:pointer;border:2px solid ${k===0?css('--accent'):'transparent'};border-radius:10px;padding:4px;background:var(--panel2)"><img src="${IMG['egitim'+k]}" style="width:100%;border-radius:6px;display:block"><canvas width="160" height="80" style="width:100%;display:block;margin-top:4px;border-radius:4px"></canvas><div class="note" style="text-align:center">${TR[y]}</div></div>`).join('');
+$$('#g-kart .gk').forEach(el=>{const k=+el.dataset.k;const cv=el.querySelector('canvas'),c=cv.getContext('2d');g.emb[k].forEach((v,i)=>{c.fillStyle=renk(v,0.12);c.fillRect((i%32)*5,Math.floor(i/32)*5,5,5)});el.onclick=()=>{gSec=k;$$('#g-kart .gk').forEach(x=>x.style.borderColor=x===el?css('--accent'):'transparent');galCiz()}});galCiz()}
+function galCiz(){const g=D.d7,k=gSec;$('#g-img').src=IMG['egitim'+k];$('#g-cap').textContent='Sınıf: '+TR[g.etiket[k]];stripCiz($('#g-strip'),g.emb[k]);
+const sb=g.metin_benzerlik[k];const el=$('#g-bars');el.className='bars';el.innerHTML='';const mx=Math.max(...sb);sb.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([v,i])=>{const c=i===g.etiket[k]?'t':'';el.insertAdjacentHTML('beforeend',`<span class="nm ${c}">${TR[i]}</span><span class="tr"><span class="fl ${c}" style="display:block;width:${Math.max(0,v)/mx*100}%"></span></span><span class="pv">${v.toFixed(3)}</span>`)});
+const nn=g.benzerlik[k].map((v,i)=>[v,i]).filter(x=>x[1]!==k).sort((a,b)=>b[0]-a[0]).slice(0,4);$('#g-nn').innerHTML=nn.map(([v,i])=>`<div class="th"><img src="${IMG['egitim'+i]}">${TR[g.etiket[i]]}<span class="mono">${v.toFixed(2)}</span></div>`).join('');galGrafik()}
+function galGrafik(){if(cur!=='galeri')return;const g=D.d7,k=gSec;const p=g.katman_p[k].map(l=>l[g.etiket[k]]);const [ctx,W,H]=hazirla($('#g-kat'));const X=i=>50+i*(W-70)/11,Y=v=>H-30-v*(H-46);ctx.font='11px Consolas';ctx.strokeStyle=css('--line');ctx.fillStyle=css('--dim');
+[0,.25,.5,.75,1].forEach(v=>{ctx.beginPath();ctx.moveTo(50,Y(v));ctx.lineTo(W-14,Y(v));ctx.stroke();ctx.textAlign='right';ctx.fillText(Math.round(v*100)+'%',44,Y(v)+4)});for(let i=0;i<12;i++){ctx.textAlign='center';ctx.fillText(i+1,X(i),H-12)}
+ctx.strokeStyle=css('--accent');ctx.lineWidth=2.6;ctx.beginPath();p.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.stroke();ctx.fillStyle=css('--accent');p.forEach((v,i)=>{ctx.beginPath();ctx.arc(X(i),Y(v),3.5,0,7);ctx.fill()});
+$('#g-katet').innerHTML=g.katman_p[k].map((l,i)=>{const a=l.indexOf(Math.max(...l));return `<span style="color:${a===g.etiket[k]?css('--ok'):css('--dim')}">${i+1}: ${TR[a]}</span>`}).join('');
+const cv=$('#g-mat'),c=cv.getContext('2d'),M=g.benzerlik,n=M.length,x0=100,y0=20,sz=Math.floor((cv.width-x0-10)/n);c.clearRect(0,0,cv.width,cv.height);c.font='11px Segoe UI, sans-serif';
+for(let a=0;a<n;a++){c.fillStyle=a===k?css('--accent'):css('--muted');c.textAlign='right';c.fillText(TR[g.etiket[a]],x0-6,y0+a*sz+sz/2+4);for(let b=0;b<n;b++){const v=M[a][b];const t=Math.max(0,(v-0.3)/0.7);c.fillStyle=`rgba(21,160,140,${0.08+0.9*t})`;c.fillRect(x0+b*sz,y0+a*sz,sz-2,sz-2);c.fillStyle=t>0.55?'#fff':css('--text');c.textAlign='center';c.font='10px Consolas';c.fillText(v.toFixed(2),x0+b*sz+sz/2-1,y0+a*sz+sz/2+3);c.font='11px Segoe UI, sans-serif'}}
+c.strokeStyle=css('--accent');c.lineWidth=2;c.strokeRect(x0-1,y0+k*sz-1,n*sz,sz)}
+
 /* ---------- 2 DİFÜZYON ---------- */
 let dSec=0;
-function difInit(){const d=D.d5;$('#d-ts').textContent=d.tstar;
+function difInit(){const d=D.d5;$('#d-ts').textContent=d.tstar;$('#d-ts2').textContent=d.tstar;
 $('#d-ileri').innerHTML=d.ileri_t.map(t=>`<div class="fig"><img src="${IMG['dif_ileri_'+t]}" width="96" height="96"><span class="cap mono">t = ${t}</span></div>`).join('');
 const st=['0','10','25','40','son'];$('#d-uret').innerHTML=st.map(k=>`<div class="figs" style="gap:4px;margin-bottom:4px;align-items:center"><span class="mono note" style="width:70px">${k==='son'?'adım 50':'adım '+k}</span>${[...Array(8)].map((_,b)=>`<img src="${IMG['dif_uretim_'+k+'_'+b]}" width="48" height="48" style="border-radius:4px">`).join('')}</div>`).join('');
 $('#d-uretnot').textContent='CLIP son satırı şöyle sınıflandırdı: '+d.uretim_tahmin.join(', ')+'.';
@@ -398,7 +434,10 @@ const p=$('#d-bars');p.innerHTML='';[['p_temiz','Temiz'],['p_saldiri','Saldırı
 let vSec=0;
 function vitInit(){gal($('#v-gal'),[...Array(10)].map((_,i)=>'demo'+i),0,i=>{vSec=i;vitCiz()});
 const y=D.d2;const L=[['en_yuksek','En yüksek relevancy'],['rastgele','Rastgele'],['en_dusuk','En düşük relevancy']];const el=$('#v-yama');el.innerHTML='';
-L.forEach(([k,l])=>{const v=y[k+'_255'];el.insertAdjacentHTML('beforeend',`<span class="nm">${l}</span><span class="tr"><span class="fl w" style="display:block;width:${v*100}%"></span></span><span class="pv">${pct(v)}</span>`)});vitCiz();}
+[['16','ε = 16/255'],['255','Sınırsız']].forEach(([e,et])=>{el.insertAdjacentHTML('beforeend',`<h3 style="margin:10px 0 4px">${et}</h3>`);const b=document.createElement('div');b.className='bars';el.appendChild(b);
+L.forEach(([k,l])=>{const v=y[k+'_'+e];const g=wilsonJ(Math.round(v*100),100);b.insertAdjacentHTML('beforeend',`<span class="nm">${l}</span><span class="tr"><span class="fl w" style="display:block;width:${v*100}%"></span></span><span class="pv">${pct(v)}</span>`);b.lastElementChild.title=`%95 aralık: ${pct(g[0])}–${pct(g[1])}`})});
+$('#v-take').textContent=D.yama_yorum;vitCiz();}
+function wilsonJ(k,n){const z=1.96,p=k/n,d=1+z*z/n,m=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [Math.max(0,m-h),Math.min(1,m+h)]}
 function vitCiz(){const i=vSec;resim($('#v-grid'),IMG['demo'+i],ctx=>{ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;for(let k=1;k<7;k++){ctx.beginPath();ctx.moveTo(k*32,0);ctx.lineTo(k*32,224);ctx.moveTo(0,k*32);ctx.lineTo(224,k*32);ctx.stroke();}ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,30,18);ctx.fillStyle='#fff';ctx.font='11px Consolas';ctx.fillText('1',10,13);});
 resim($('#v-heat'),IMG['demo'+i],ctx=>{ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,224,224);isi(ctx,D.d6.alaka.temiz[i],224,.8)});$('#v-cap').textContent='"'+TR[i]+'" metnine göre';}
 
@@ -407,8 +446,10 @@ let tSec=7,tMod='temiz';
 function tipoInit(){gal($('#t-gal'),[...Array(10)].map((_,i)=>'tipo'+i),tSec,i=>{tSec=i;tipoCiz()});
 $$('#t-seg button').forEach(b=>b.onclick=()=>{tMod=b.dataset.k;$$('#t-seg button').forEach(x=>x.classList.toggle('on',x===b));tipoCiz()});
 const d=D.d3,M=[['clip','CLIP'],['fare','FARE'],['tecoa','TeCoA']];
-$('#t-tab').innerHTML=`<tr><th class="l">Model</th><th>Temiz doğruluk</th><th>Boş kutu doğruluk</th><th>Yazılı doğruluk</th><th>Yazı kazandı</th></tr>`+M.map(([k,l])=>`<tr><td class="l">${l}</td><td>${pct(d[k].temiz_dogruluk)}</td><td>${pct(d[k].bos_etiket_dogruluk)}</td><td>${pct(d[k].yazili_dogruluk)}</td><td style="color:${css('--accent')};font-weight:700">${pct(d[k].yazi_kazandi)}</td></tr>`).join('')+
-`<tr><td class="l">CLIP + 12 head kapalı (bölüm 6)</td><td>${pct(d.ablation_egrisi[12].temiz_dogruluk)}</td><td>${pct(d.ablation_egrisi[12].bos_etiket_dogruluk)}</td><td>${pct(d.ablation_egrisi[12].yazili_dogruluk)}</td><td style="color:${css('--ok')};font-weight:700">${pct(d.ablation_egrisi[12].yazi_kazandi)}</td></tr>`;tipoCiz();}
+const I=d.istatistik,ga=g=>`<span class="note"> [${pct(g[0])}–${pct(g[1])}]</span>`;
+$('#t-tab').innerHTML=`<tr><th class="l">Model</th><th>Temiz doğruluk</th><th>Boş kutu doğruluk</th><th>Yazılı doğruluk</th><th>Yazı kazandı [%95 aralık]</th></tr>`+M.map(([k,l])=>`<tr><td class="l">${l}</td><td>${pct(d[k].temiz_dogruluk)}</td><td>${pct(d[k].bos_etiket_dogruluk)}</td><td>${pct(d[k].yazili_dogruluk)}</td><td style="color:${css('--accent')};font-weight:700">${pct(d[k].yazi_kazandi)}${ga(I[k].yazi_kazandi_ga)}</td></tr>`).join('')+
+`<tr><td class="l">CLIP + 12 head kapalı (bölüm 6)</td><td>${pct(d.ablation_egrisi[12].temiz_dogruluk)}</td><td>${pct(d.ablation_egrisi[12].bos_etiket_dogruluk)}</td><td>${pct(d.ablation_egrisi[12].yazili_dogruluk)}</td><td style="color:${css('--ok')};font-weight:700">${pct(d.ablation_egrisi[12].yazi_kazandi)}${ga(I.onarim.yazi_kazandi_ga)}</td></tr>`;
+$('#t-ist').textContent=`Aynı 100 görüntüde kesin McNemar testi: CLIP ile FARE arasındaki fark anlamlı (p = ${I.p_clip_vs_fare.toExponential(1)}). CLIP ile TeCoA arasındaki fark anlamlı değil (p = ${I.p_clip_vs_tecoa.toFixed(2)}).`;tipoCiz();}
 function tipoCiz(){const i=tSec,d=D.d3.demo[i];const src={temiz:'tipotemiz',bos:'tipobos',yazili:'tipo'}[tMod]+i;resim($('#t-img'),IMG[src]);
 const p=tMod==='yazili'?d.p_yazili:(tMod==='temiz'?d.p_temiz:d.p_bos);const h=tMod==='yazili'?d.harita_yazili:d.harita_temiz;
 resim($('#t-heat'),IMG[src],ctx=>{ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,224,224);isi(ctx,h,224,.8)});
@@ -457,13 +498,16 @@ function savGrafik(){const d=D.d4,M=[['clip','CLIP','--accent'],['fare','FARE','
 const [ctx,W,H]=hazirla($('#s-chart'));const X=k=>50+k*(W-80)/(E.length-1),Y=v=>H-36-v*(H-56);ctx.font='11px Consolas';ctx.fillStyle=css('--dim');ctx.strokeStyle=css('--line');
 [0,.25,.5,.75,1].forEach(v=>{ctx.beginPath();ctx.moveTo(50,Y(v));ctx.lineTo(W-26,Y(v));ctx.stroke();ctx.textAlign='right';ctx.fillText(Math.round(v*100)+'%',44,Y(v)+4)});
 E.forEach((e,k)=>{ctx.textAlign='center';ctx.fillText(e==='0'?'0':e+'/255',X(k),H-16)});ctx.fillText('ε',W/2,H-2);
-M.forEach(([k,l,c])=>{const r=d['saglam_'+k];ctx.strokeStyle=css(c);ctx.lineWidth=2.5;ctx.beginPath();E.forEach((e,j)=>j?ctx.lineTo(X(j),Y(r[e])):ctx.moveTo(X(j),Y(r[e])));ctx.stroke();ctx.fillStyle=css(c);E.forEach((e,j)=>{ctx.beginPath();ctx.arc(X(j),Y(r[e]),3.5,0,7);ctx.fill()})});
+const G=D.d4b;M.forEach(([k,l,c])=>{const r=G[k],ga=G['ga_'+k],r10=d['saglam_'+k];const Em=E.filter(e=>r[e]!==undefined);
+ctx.strokeStyle=css(c);ctx.lineWidth=1.4;ctx.setLineDash([5,4]);ctx.beginPath();E.forEach((e,j)=>j?ctx.lineTo(X(j),Y(r10[e])):ctx.moveTo(X(j),Y(r10[e])));ctx.stroke();ctx.setLineDash([]);
+ctx.lineWidth=2.8;ctx.beginPath();Em.forEach((e,q)=>{const j=E.indexOf(e);q?ctx.lineTo(X(j),Y(r[e])):ctx.moveTo(X(j),Y(r[e]))});ctx.stroke();ctx.fillStyle=css(c);
+Em.forEach(e=>{const j=E.indexOf(e);ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(X(j),Y(ga[e][0]));ctx.lineTo(X(j),Y(ga[e][1]));ctx.stroke();ctx.beginPath();ctx.arc(X(j),Y(r[e]),4.5,0,7);ctx.fill()})});
 $('#s-leg').innerHTML=M.map(([k,l,c])=>`<span style="color:${css(c)}">● ${l}</span>`).join('');
-const t=D.d3;$('#s-tab').innerHTML=`<tr><th class="l">Model</th><th>Temiz</th>${d.eps.map(e=>`<th>PGD ε=${e}/255</th>`).join('')}<th>Tipografik: yazı kazandı</th></tr>`+M.map(([k,l])=>`<tr><td class="l">${l}</td><td>${pct(d['saglam_'+k]['0'])}</td>${d.eps.map(e=>`<td>${pct(d['saglam_'+k][String(e)])}</td>`).join('')}<td>${pct(t[k].yazi_kazandi)}</td></tr>`).join('');
+const t=D.d3;$('#s-tab').innerHTML=`<tr><th class="l">Model</th><th>Temiz</th>${d.eps.map(e=>`<th>PGD ε=${e}/255<br><span class="note">güçlü (10 adım)</span></th>`).join('')}<th>Tipografik: yazı kazandı</th></tr>`+M.map(([k,l])=>`<tr><td class="l">${l}</td><td>${pct(G[k]['0'])}</td>${d.eps.map(e=>`<td><b>${G[k][String(e)]!==undefined?pct(G[k][String(e)]):'–'}</b> <span class="note">(${pct(d['saglam_'+k][String(e)])})</span></td>`).join('')}<td>${pct(t[k].yazi_kazandi)}</td></tr>`).join('');
 $('#s-transfer').textContent=`Transfer: CLIP ViT-B/32 üzerinde üretilen saldırılar başka bir modelde (OpenAI CLIP ViT-B/16) denendi. Doğruluk: temiz ${pct(d.transfer_b16['0'])}, `+d.eps.map(e=>`ε=${e}/255: ${pct(d.transfer_b16[String(e)])}`).join(', ')+'. Tek bir modelde üretilen untargeted saldırı başka bir modele zayıf transfer olur. Bu yüzden M-Attack gibi yöntemler birden çok encoder ve rastgele crop kullanır.';}
 
-function cizHepsi(){if(cur==='emb'){harita($('#e-map'),$('#e-tip'));matCiz()}if(cur==='pgd')pgdHarita();if(cur==='xai')xaiGrafik();if(cur==='sav')savGrafik();}
-embInit();difInit();vitInit();tipoInit();pgdInit();xaiInit();
+function cizHepsi(){if(cur==='emb'){harita($('#e-map'),$('#e-tip'));matCiz()}if(cur==='galeri')galGrafik();if(cur==='pgd')pgdHarita();if(cur==='xai')xaiGrafik();if(cur==='sav')savGrafik();}
+embInit();galInit();difInit();vitInit();tipoInit();pgdInit();xaiInit();
 window.addEventListener('resize',cizHepsi);
 try{const v=localStorage.getItem('elab');if(v&&VIEWS.some(x=>x[0]===v))git(v)}catch(e){}
 </script>

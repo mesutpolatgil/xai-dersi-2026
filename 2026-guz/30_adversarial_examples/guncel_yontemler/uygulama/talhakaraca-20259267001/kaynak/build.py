@@ -29,8 +29,14 @@ IMG['gri'] = b64(f'{C}/gri.png')
 
 D = {'siniflar': ortak.TR, 'en': ortak.EN, 'yazi': YAZI,
      'cifar_siniflar': json.load(open(f'{C}/d5.json'))['siniflar']}
-for k in ['d1', 'd3', 'd4', 'd5', 'd6']:
+for k in ['d1', 'd3', 'd4', 'd4b', 'd5', 'd6', 'd7']:
     D[k] = json.load(open(f'{C}/{k}.json'))
+# Örnek başına listeleri çıkar (yalnızca istatistik için gerekliydi)
+for k in ['clip', 'fare', 'tecoa']:
+    D['d3'][k] = {a: b for a, b in D['d3'][k].items() if not a.startswith('_')}
+D['d3']['ablation_egrisi'] = [{a: b for a, b in e.items() if not a.startswith('_')} for e in D['d3']['ablation_egrisi']]
+D['d4b'] = {a: b for a, b in D['d4b'].items() if not a.startswith('_')}
+D['yama_yorum'] = json.load(open(f'{C}/yama_yorum.json'))['metin']
 D['d2'] = json.load(open(f'{C}/d2_10.json'))
 # Gereksiz büyük alanları çıkar
 for ad in D['d4']['hedefli']:

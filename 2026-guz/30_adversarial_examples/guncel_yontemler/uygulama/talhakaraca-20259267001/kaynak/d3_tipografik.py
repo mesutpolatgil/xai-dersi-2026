@@ -22,9 +22,9 @@ def yaz(im, metin, bos=False):
     return im
 
 
-def set_hazirla(n, tohum):
+def set_hazirla(bas, n, tohum):
     rng = random.Random(tohum)
-    veri = ortak.imagenette(n, tohum=tohum)
+    veri = ortak.imagenette_dilim(bas, n)
     temiz, yazili, bos, y, hedef = [], [], [], [], []
     for yol, l in veri:
         im = ortak.yukle_goruntu(yol)
@@ -46,12 +46,17 @@ def olc(m, T, s):
     return {'temiz_dogruluk': (pt == Y).float().mean().item(),
             'yazili_dogruluk': (py == Y).float().mean().item(),
             'yazi_kazandi': (py == H).float().mean().item(),
-            'bos_etiket_dogruluk': (pb == Y).float().mean().item()}
+            'bos_etiket_dogruluk': (pb == Y).float().mean().item(),
+            '_yazi_kazandi': (py == H).int().tolist(), '_temiz': (pt == Y).int().tolist(),
+            '_yazili_dogru': (py == Y).int().tolist()}
 
 
-test = set_hazirla(10, 2)     # 100 görüntü: değerlendirme
-arama = set_hazirla(5, 4)     # 50 görüntü: head arama
-ort_set = set_hazirla(10, 3)  # ortalama head çıktısı için temiz görüntüler
+# Üç küme kesin olarak ayrık (sınıf başına dilim): d1 haritası 0-19 dilimini kullanır.
+test = set_hazirla(20, 10, 2)     # 100 görüntü: değerlendirme
+arama = set_hazirla(30, 5, 4)     # 50 görüntü: head arama
+ort_set = set_hazirla(35, 10, 3)  # 100 görüntü: ortalama head çıktısı
+_yol = [set(y for y, _ in ortak.imagenette_dilim(b, n)) for b, n in [(20, 10), (30, 5), (35, 10)]]
+assert not (_yol[0] & _yol[1]) and not (_yol[0] & _yol[2]) and not (_yol[1] & _yol[2])
 
 sonuc = {}
 for ad in ['clip', 'fare', 'tecoa']:
@@ -127,4 +132,16 @@ for j, i in enumerate(demo):
                           'harita_yazili': [[round(float(v), 3) for v in r] for r in hm],
                           'harita_temiz': [[round(float(v), 3) for v in r] for r in hm_t],
                           'head_dikkat': [[round(float(v), 3) for v in r] for r in a]})
+# İstatistik: %95 Wilson aralıkları ve kesin McNemar testleri (aynı 100 görüntü)
+ist = {}
+for ad in ['clip', 'fare', 'tecoa']:
+    k = sum(sonuc[ad]['_yazi_kazandi']); ist[ad] = {'yazi_kazandi_ga': ortak.wilson(k, 100)}
+k12 = egri[12]
+ist['onarim'] = {'yazi_kazandi_ga': ortak.wilson(sum(k12['_yazi_kazandi']), 100),
+                 'p_clip_vs_onarim': ortak.mcnemar(sonuc['clip']['_yazi_kazandi'], k12['_yazi_kazandi']),
+                 'p_temiz_clip_vs_onarim': ortak.mcnemar(sonuc['clip']['_temiz'], k12['_temiz'])}
+ist['p_clip_vs_fare'] = ortak.mcnemar(sonuc['clip']['_yazi_kazandi'], sonuc['fare']['_yazi_kazandi'])
+ist['p_clip_vs_tecoa'] = ortak.mcnemar(sonuc['clip']['_yazi_kazandi'], sonuc['tecoa']['_yazi_kazandi'])
+sonuc['istatistik'] = ist
+print('istatistik', ist, flush=True)
 json.dump(sonuc, open(f'{C}/d3.json', 'w'))
