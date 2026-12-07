@@ -213,20 +213,60 @@ for j, i in enumerate(ornek):
     a = axs[j]; a.imshow(im(f'{C}/img/tipo{i}.png')); isi_ust(a, d3['demo'][i]['head_dikkat'], 0.85); kapat(a)
 f.suptitle(f"L{b['katman']}.H{b['head']} head'inin attention'ı", fontsize=13, color=MUTED); f.subplots_adjust(left=0.01, right=0.99, top=0.88, bottom=0.01, wspace=0.05); save(f, 'head_dikkat')
 
-# 17 Savunma eğrisi
+# 17 Savunma eğrisi: güçlü saldırı (30 adım CE + 30 adım CW) yalnızca ölçülen ε'larda, %95 aralık; kesikli: 10 adımlık PGD
+d4b = json.load(open(f'{C}/d4b.json'))
 f, ax = plt.subplots(figsize=(8, 5.2)); EE = ['0'] + [str(e) for e in d4['eps']]
 for ad, renk, l in [('clip', CORAL, 'CLIP'), ('fare', TEAL, 'FARE'), ('tecoa', AMBER, 'TeCoA')]:
-    ax.plot(range(len(EE)), [d4[f'saglam_{ad}'][e] * 100 for e in EE], '-o', color=renk, lw=3, label=l)
+    ax.plot(range(len(EE)), [d4[f'saglam_{ad}'][e] * 100 for e in EE], '--', color=renk, lw=1.4, alpha=0.7)
+    Em = [e for e in EE if e in d4b.get(ad, {})]; xs = [EE.index(e) for e in Em]
+    ys = [d4b[ad][e] * 100 for e in Em]
+    lo = [ys[q] - d4b['ga_' + ad][e][0] * 100 for q, e in enumerate(Em)]; hi = [d4b['ga_' + ad][e][1] * 100 - ys[q] for q, e in enumerate(Em)]
+    ax.errorbar(xs, ys, yerr=[lo, hi], fmt='-o', color=renk, lw=3, ms=7, capsize=5, label=l)
 ax.plot(range(len(EE)), [d4['transfer_b16'][e] * 100 for e in EE], ':', color=MUTED, lw=2, label='Transfer: CLIP B/32 → B/16')
+ax.plot([], [], '--', color=FG, lw=1.4, alpha=0.7, label='ilk ölçüm: 10 adım CE')
 ax.set_xticks(range(len(EE))); ax.set_xticklabels([f'{e}/255' if e != '0' else '0' for e in EE]); ax.set_xlabel('ε (L∞)'); ax.set_ylabel('doğruluk %'); ax.set_ylim(0, 105)
-ax.grid(axis='y', color=GRID); ax.legend(frameon=False, fontsize=12); f.tight_layout(); save(f, 'savunma')
+ax.grid(axis='y', color=GRID); ax.legend(frameon=False, fontsize=11); f.tight_layout(); save(f, 'savunma')
 
-# 18 Tipografik: modellere göre
+# 18 Tipografik: modellere göre, %95 Wilson aralığı
+ist = d3['istatistik']
 f, ax = plt.subplots(figsize=(7.5, 4.6))
 ad = ['CLIP', 'FARE', 'TeCoA', 'CLIP +\n12 head kapalı']; v = [d3['clip']['yazi_kazandi'], d3['fare']['yazi_kazandi'], d3['tecoa']['yazi_kazandi'], eg[12]['yazi_kazandi']]
+ga = [ist['clip']['yazi_kazandi_ga'], ist['fare']['yazi_kazandi_ga'], ist['tecoa']['yazi_kazandi_ga'], ist['onarim']['yazi_kazandi_ga']]
 ax.bar(range(4), [x * 100 for x in v], color=[CORAL, CORAL, CORAL, TEAL])
+ax.errorbar(range(4), [x * 100 for x in v], yerr=[[(x - g[0]) * 100 for x, g in zip(v, ga)], [(g[1] - x) * 100 for x, g in zip(v, ga)]], fmt='none', ecolor=FG, capsize=6, lw=1.5)
 for j, x in enumerate(v):
-    ax.text(j, x * 100 + 1.5, f'%{x * 100:.0f}', ha='center', fontsize=14)
-ax.set_xticks(range(4)); ax.set_xticklabels(ad, fontsize=13); ax.set_ylabel('yazı kazandı %'); ax.set_ylim(0, 75); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True)
+    ax.text(j + 0.08, x * 100 + 2, f'%{x * 100:.0f}', ha='left', fontsize=14)
+ax.set_xticks(range(4)); ax.set_xticklabels(ad, fontsize=13); ax.set_ylabel('yazı kazandı %'); ax.set_ylim(0, 85); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True)
 f.tight_layout(); save(f, 'tipo_model')
+
+# 19 Sınırlı tek patch saldırısı (relevancy ile seçim)
+from ortak import wilson
+f, ax = plt.subplots(figsize=(8, 4.8))
+EPS2 = [16, 255]; SEC = [('en_yuksek', 'en yüksek relevancy', TEAL), ('rastgele', 'rastgele', MUTED), ('en_dusuk', 'en düşük relevancy', AMBER)]
+for k, (anah, l, renk) in enumerate(SEC):
+    ys = [d2[f'{anah}_{e}'] * 100 for e in EPS2]
+    ga2 = [wilson(round(d2[f'{anah}_{e}'] * 100), 100) for e in EPS2]
+    x = np.arange(2) + (k - 1) * 0.26
+    ax.bar(x, ys, width=0.24, color=renk, label=l)
+    ax.errorbar(x, ys, yerr=[[y - g[0] * 100 for y, g in zip(ys, ga2)], [g[1] * 100 - y for y, g in zip(ys, ga2)]], fmt='none', ecolor=FG, capsize=4, lw=1.2)
+ax.set_xticks(range(2)); ax.set_xticklabels(['ε = 16/255', 'sınırsız']); ax.set_ylabel('saldırı başarısı %'); ax.set_ylim(0, 105)
+ax.legend(frameon=False, fontsize=12, loc='upper left'); ax.grid(axis='y', color=GRID); ax.set_axisbelow(True); f.tight_layout(); save(f, 'yama_sinirli')
+
+# 20 Eğitim görüntülerinin embedding'leri ve katman katman okuma
+d7 = json.load(open(f'{C}/d7.json'))
+N7 = len(d7['etiket'])
+f = plt.figure(figsize=(14, 7.6))
+for k in range(N7):
+    c, r = k % 6, k // 6
+    a = f.add_axes([0.01 + c * 0.165, 0.73 - r * 0.49, 0.15, 0.2]); a.imshow(im(f'{C}/img/egitim{k}.png')); kapat(a)
+    a.set_title(TR[d7['etiket'][k]], fontsize=12, color=MUTED)
+    b = f.add_axes([0.01 + c * 0.165, 0.52 - r * 0.49, 0.15, 0.19]); b.imshow(np.array(d7['emb'][k]).reshape(16, 32), cmap='RdBu_r', vmin=-0.12, vmax=0.12, aspect='auto', interpolation='nearest'); kapat(b)
+save(f, 'galeri')
+f, ax = plt.subplots(figsize=(8, 5))
+for k in range(N7):
+    p = [lay[d7['etiket'][k]] for lay in d7['katman_p'][k]]
+    ax.plot(range(1, 13), p, color=PAL[d7['etiket'][k]], lw=2, alpha=0.85)
+ax.set_xlabel('katman'); ax.set_ylabel('doğru sınıfın olasılığı'); ax.set_xticks(range(1, 13)); ax.set_ylim(0, 1.02); ax.grid(axis='y', color=GRID)
+f.tight_layout(); save(f, 'katman')
+
 print('şekiller hazır', os.listdir(OUT))

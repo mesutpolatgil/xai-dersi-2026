@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etkili Veri Laboratuvarı</title>
+__STIL__
+<style>
+.thumbs.k img{width:58px;height:58px;image-rendering:pixelated}
+.thumbs.k .th{width:66px}
+.pix{image-rendering:pixelated}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.78rem;font-weight:600;margin-right:6px}
+.tag.bilgi{background:var(--ok-bg);color:var(--ok)}.tag.ilgili{background:var(--panel2);color:var(--muted)}
+.tag.yaniltici{background:var(--accent-bg);color:var(--accent)}.tag.dolgu{background:var(--panel2);color:var(--dim)}
+.doc{font-size:.88rem;padding:5px 0;border-bottom:1px dashed var(--line);display:flex;gap:6px;align-items:baseline}
+.doc .no{font-family:Consolas,Menlo,monospace;color:var(--dim);min-width:34px}
+.methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.mcard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.mcard b{display:block;margin-bottom:4px}
+.mcard .formula{font-size:.82rem;margin:6px 0;white-space:normal}
+.mcard p{margin:0;font-size:.86rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<div class="brand" onclick="git('ana')">Etkili Veri <span>Lab</span></div>
+<nav id="nav"></nav>
+<button class="btn" id="theme" title="Tema">◐</button>
+</div></header>
+<main>
+
+<section class="view on" id="v-ana">
+<p class="kicker">Bölüm 31 · Etkili örnekler → training data attribution</p>
+<h1>Bir tahmini hangi eğitim verisi oluşturdu?</h1>
+<p class="idea">Bu sayfadaki bütün sonuçlar gerçek hesaplardan geldi. Görüntü kısmı: CIFAR-10'dan 5000 eğitim görüntüsü, CLIP ViT-B/32 embedding'i (128 PCA bileşeni) ve üstünde bir softmax sınıflandırıcı. Model küçük ve dışbükey olduğu için, bir örneği çıkarıp modeli yeniden eğitmek bir saniyeden kısa sürer. Böylece her yöntemin tahminini <b>gerçek sonuçla</b> karşılaştırabiliriz. Dil kısmı: küçük bir dil modeli (Pythia-70M) ve uydurma bilgilerden oluşan bir korpus.</p>
+<div class="stat"><div><span class="n o" id="a-acc"></span><span class="l">test doğruluğu (500 görüntü)</span></div><div><span class="n">5000</span><span class="l">eğitim görüntüsü</span></div><div><span class="n">200</span><span class="l">LDS için yeniden eğitilen model</span></div></div>
+<div class="cards" id="kartlar"></div>
+</section>
+
+<section class="view" id="v-ornek">
+<p class="kicker">1 · Tek örnek</p>
+<h1>Proponent ve opponent örnekler</h1>
+<p class="idea"><b>Proponent</b>: çıkarılınca tahmin zayıflayan, yani tahmine yardım eden eğitim örneği. <b>Opponent</b>: çıkarılınca tahmin güçlenen örnek. Ölçü: test örneğinin margin değeri f (doğru sınıfın logit'i ile diğer sınıfların log-toplamı arasındaki fark).</p>
+<div class="formula">gerçek etki = f(θ) − f(θ<sub>−i</sub>) &nbsp;&nbsp;·&nbsp;&nbsp; IF tahmini = −(1/n) ∇f(z<sub>test</sub>)ᵀ H⁻¹ ∇ℓ(z<sub>i</sub>)</div>
+<div class="legend"><span><b>θ<sub>−i</sub></b> i. örnek çıkarılıp yeniden eğitilen model</span><span><b>H</b> eğitim kaybının Hessian'ı</span><span><b>n</b> = 5000</span></div>
+<div class="galhead" style="margin-top:14px">Bir test görüntüsü seçin</div>
+<div class="gal" id="o-gal"></div>
+<div class="ctrl"><span class="seg" id="o-yon"></span></div>
+<div class="cols c2">
+<div class="panel">
+<div class="figs"><div class="fig"><img id="o-img" class="pix" width="128" height="128"><span class="cap" id="o-cap"></span></div><div style="flex:1;min-width:220px"><div class="bars" id="o-bars"></div></div></div>
+<h3 style="margin-top:14px">En güçlü proponent'ler (yöntemin sıralaması)</h3><div class="thumbs k" id="o-pro"></div>
+<h3 style="margin-top:12px">En güçlü opponent'ler</h3><div class="thumbs k" id="o-kar"></div>
+<p class="note">Kutunun altındaki sayı: o örnek gerçekten çıkarılınca margin'deki değişim (× 1000). Pozitif = gerçekten yardım ediyordu.</p>
+</div>
+<div class="panel"><h2>Tahmin ve gerçek etki</h2><canvas id="o-sc" class="chart" height="330"></canvas><p class="note" id="o-scnot"></p>
+<div class="wrapx"><table class="t" id="o-tab"></table></div></div>
+</div>
+</section>
+
+<section class="view" id="v-yontem">
+<p class="kicker">2 · Yöntemler ve ölçüt</p>
+<h1>Hangi yöntem gerçeğe yakın?</h1>
+<p class="idea"><b>LDS</b> (linear datamodeling score): Eğitim verisinin rastgele yarısıyla 200 model eğitildi. Her yöntem, örnek skorlarını toplayarak her alt küme için test margin'ini tahmin eder. LDS, tahmin ile gerçek arasındaki Spearman korelasyonudur (500 test görüntüsünün ortalaması). Datamodels (2022) ve TRAK (2023) bu ölçütü standart yaptı.</p>
+<div class="cols c11">
+<div class="panel"><h2>LDS (yüksek = daha iyi)</h2><canvas id="y-lds" class="chart" height="300"></canvas></div>
+<div class="panel"><h2>Tek örnek çıkarma: Spearman (6 test görüntüsü)</h2><div class="wrapx"><table class="t" id="y-tab"></table></div><p class="note">Her test görüntüsü için yaklaşık 90 aday örnek tek tek çıkarıldı ve model yeniden eğitildi.</p></div>
+</div>
+<div class="methods" id="y-kart"></div>
+<p class="take">Bu küçük ve dışbükey modelde IF tek örnek için neredeyse kusursuzdur. Derin ağlarda öyle değildir: Hessian dev, kayıp dışbükey değil ve eğitim rastgeledir. TRAK, EK-FAC, LoGra ve MAGIC gibi yeni yöntemler bu açığı kapatmaya çalışır. Ama yarım veri kümesi gibi büyük gruplarda, en iyi tek örnek tahmini bile toplanınca hata yapar. Sonraki bölüm bunu gösterir.</p>
+</section>
+
+<section class="view" id="v-grup">
+<p class="kicker">3 · Veri grupları</p>
+<h1>Grubun etkisi, üyelerin etkilerinin toplamı değildir</h1>
+<p class="idea">En etkili k proponent'i <b>birlikte</b> çıkarıyoruz. IF, bireysel etkileri toplayarak bir tahmin verir. Gerçek sonuç yeniden eğitimle ölçülür. Uyarlamalı (adaptive) seçim her adımda modeli yeniden eğitir ve etkileri yeniden hesaplar (Hu ve ark., NeurIPS 2024, MISS).</p>
+<div class="galhead">Bir test görüntüsü seçin</div>
+<div class="gal" id="g-gal"></div>
+<div class="cols c2">
+<div class="panel"><h2>Margin değişimi (k örnek çıkarılınca)</h2><canvas id="g-ch" class="chart" height="330"></canvas><div class="legend"><span style="color:var(--dim)">- - IF toplamı (tahmin)</span><span style="color:var(--accent)">● tek seferde seçim (gerçek)</span><span style="color:var(--ok)">● uyarlamalı seçim (gerçek)</span><span>kesikli yatay çizgi: tahminin değiştiği eşik</span></div></div>
+<div class="panel"><div class="figs"><div class="fig"><img id="g-img" class="pix" width="128" height="128"><span class="cap" id="g-cap"></span></div></div><div class="stat" id="g-stat" style="margin-top:10px"></div><p class="note" id="g-not"></p></div>
+</div>
+<div class="panel"><h2>Grup etkisi: eğitim verisi 50 kümeye bölündü (embedding'e göre)</h2>
+<p class="note">Her küme ayrı ayrı çıkarıldı ve model yeniden eğitildi (leave-one-group-out). Turuncu: gerçek etki. Gri: kümedeki örneklerin IF toplamı.</p>
+<div class="gal" id="lg-gal"></div>
+<div class="cols c2" style="margin:0"><canvas id="lg-ch" class="chart" height="300"></canvas><div><h3 id="lg-bas"></h3><div class="thumbs k" id="lg-uye"></div></div></div>
+<p class="take" id="lg-take"></p></div>
+</section>
+
+<section class="view" id="v-temiz">
+<p class="kicker">4 · Uygulama: veri hatalarını bulma</p>
+<h1>Yanlış etiketleri bulmak ve veriyi temizlemek</h1>
+<p class="idea">Eğitim verisinin %10'unun (500 örnek) etiketini rastgele bozduk. <b>Self-influence</b>, bir örneğin kendi kaybı üzerindeki etkisidir: Model o örneği ancak "ezberleyerek" öğrenebiliyorsa değer yüksektir. Yanlış etiketli örnekler bu şekilde öne çıkar.</p>
+<div class="cols c11">
+<div class="panel"><h2>Bulunan yanlış etiket oranı</h2><canvas id="t-ch" class="chart" height="300"></canvas><div class="legend" id="t-leg"></div></div>
+<div class="panel"><h2>Temizleme: test doğruluğu</h2><canvas id="t-ch2" class="chart" height="300"></canvas><div class="legend" id="t-leg2"></div><p class="note">Zararlı etki: örneği çıkarınca doğrulama kümesinin (1000 görüntü) toplam margin'i ne kadar artıyor?</p></div>
+</div>
+</section>
+
+<section class="view" id="v-secim">
+<p class="kicker">5 · Uygulama: hedefli veri seçimi (LESS fikri)</p>
+<h1>Bir beceri için en faydalı veriyi seç</h1>
+<p class="idea">Hedef beceri: <b>kedi ve köpeği</b> doğru tanımak. Doğrulamadan 20 kedi/köpek örneği alıyoruz. Her eğitim örneğinin gradyanı ile bu hedef örneklerin gradyanı arasındaki en yüksek kosinüse bakıyoruz (LESS, ICML 2024). En yüksek %10'u (500 örnek) seçip modeli yalnızca onlarla eğitiyoruz.</p>
+<div class="cols c11">
+<div class="panel"><h2>Kedi + köpek test doğruluğu</h2><canvas id="s-ch" class="chart" height="280"></canvas></div>
+<div class="panel"><h2>Seçilen 500 örneğin sınıfları</h2><canvas id="s-ch2" class="chart" height="280"></canvas><p class="note" id="s-not"></p></div>
+</div>
+</section>
+
+<section class="view" id="v-llm">
+<p class="kicker">6 · Dil modeli · Pythia-70M</p>
+<h1>Bir bilgiyi hangi metin öğretti?</h1>
+<p class="idea">Model, 12 uydurma ülke ve başkent bilgisiyle ince ayardan geçti. Her bilgi iki farklı cümleyle geçiyor (<span class="tag bilgi">bilgi</span>). Ayrıca aynı ülkeden söz eden ama bilgiyi vermeyen (<span class="tag ilgili">ilgili</span>), başkent adını alakasız bir anlamda kullanan (<span class="tag yaniltici">yanıltıcı</span>) ve konu dışı (<span class="tag dolgu">dolgu</span>) metinler var.</p>
+<div class="ctrl"><label>Sorgu: <select id="l-q"></select></label></div>
+<div class="cols c2">
+<div class="panel"><h2>Her yöntemin en üstteki 5 metni</h2><div id="l-ust"></div></div>
+<div class="panel"><h2>Bilgi metinlerini en üste koyma (recall@2)</h2><canvas id="l-rec" class="chart" height="240"></canvas><p class="note">12 sorgunun ortalaması. 1 = iki bilgi metni de ilk 2 sırada. Kelime örtüşmesi burada kolayca 1 alır, çünkü bilgi metinleri sorgudaki kelimeleri içerir.</p></div>
+</div>
+<div class="panel"><h2>Metinleri çıkarıp yeniden eğitince hedefin log-olasılığı ne kadar düşüyor?</h2>
+<div class="ctrl"><label>Deney: <select id="l-d"></select></label></div>
+<canvas id="l-cik" class="chart" height="320"></canvas>
+<p class="take" id="l-take"></p></div>
+</section>
+
+</main>
+<script>
+const D=__DATA__;const IMG=__IMG__;
+const TR=D.siniflar;const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const YON=['IF','TracIn','TRAK','GradKos','CLIP'];
+const YAD={IF:'Influence function',TracIn:'TracIn',TRAK:'TRAK',GradKos:'Gradyan kosinüsü',CLIP:'CLIP benzerliği'};
+const VIEWS=[['ornek','Tek örnek','Proponent / opponent','Hangi eğitim görüntüleri bu tahmine yardım etti?'],
+['yontem','Yöntemler','LDS ile karşılaştırma','IF, TracIn, TRAK, gradyan kosinüsü ve CLIP benzerliği.'],
+['grup','Veri grupları','Toplanabilir değil','Birlikte çıkarılan örnekler ve 50 veri kümesi.'],
+['temiz','Veri hataları','Yanlış etiket, temizleme','Self-influence ile bozuk etiketleri bulmak.'],
+['secim','Veri seçimi','LESS fikri','Bir beceri için en faydalı %10 veri.'],
+['llm','Dil modeli','Bilgi izleme','Attribution ve influence aynı şey mi?']];
+let cur='ana';
+function git(v){cur=v;$$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);try{localStorage.setItem('tlab',v)}catch(e){}ciz()}
+VIEWS.forEach((v,i)=>{const b=document.createElement('button');b.dataset.v=v[0];b.innerHTML=`<b>${i+1}</b>${v[1]}`;b.onclick=()=>git(v[0]);$('#nav').appendChild(b);
+const c=document.createElement('button');c.className='card';c.innerHTML=`<span class="no">${i+1}</span><span class="t">${v[1]}</span><span class="s">${v[2]}</span><span class="d">${v[3]}</span>`;c.onclick=()=>git(v[0]);$('#kartlar').appendChild(c)});
+$('#theme').onclick=()=>{const r=document.documentElement;const d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark';ciz()};
+const pct=v=>(v*100).toFixed(0)+'%';
+function hazirla(cv){const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;const W=r.width||600,H=+cv.getAttribute('height');cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return [c,W,H]}
+function eksen(ctx,W,H,x0,y0,ymin,ymax,fmt,ad){ctx.strokeStyle=css('--line');ctx.fillStyle=css('--dim');ctx.font='11px Consolas, monospace';ctx.lineWidth=1;const Y=v=>H-y0-(v-ymin)/(ymax-ymin)*(H-y0-16);
+for(let k=0;k<=4;k++){const v=ymin+(ymax-ymin)*k/4;ctx.beginPath();ctx.moveTo(x0,Y(v));ctx.lineTo(W-10,Y(v));ctx.stroke();ctx.textAlign='right';ctx.fillText(fmt(v),x0-6,Y(v)+4)}if(ad){ctx.save();ctx.translate(12,H/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillText(ad,0,0);ctx.restore()}return Y}
+function cizgi(cv,xs,seriler,o){const [ctx,W,H]=hazirla(cv);const x0=58,y0=34;let all=seriler.flatMap(s=>s.ys.filter(v=>v!=null));if(o.ek)all=all.concat(o.ek);let ymin=o.ymin??Math.min(...all),ymax=o.ymax??Math.max(...all);if(ymax===ymin)ymax=ymin+1;const pad=(ymax-ymin)*.08;if(o.ymin==null)ymin-=pad;if(o.ymax==null)ymax+=pad;
+const Y=eksen(ctx,W,H,x0,y0,ymin,ymax,o.fmt||(v=>v.toFixed(2)),o.ylab);const xmin=Math.min(...xs),xmax=Math.max(...xs);const X=v=>x0+(o.logx?Math.log(v+1)-Math.log(xmin+1):(v-xmin))/(o.logx?Math.log(xmax+1)-Math.log(xmin+1):(xmax-xmin))*(W-x0-20);
+ctx.fillStyle=css('--dim');ctx.textAlign='center';(o.xt||xs).forEach(v=>ctx.fillText(o.xfmt?o.xfmt(v):v,X(v),H-y0+16));if(o.xlab)ctx.fillText(o.xlab,W/2,H-4);
+(o.yatay||[]).forEach(h=>{ctx.strokeStyle=css('--warn');ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(x0,Y(h));ctx.lineTo(W-10,Y(h));ctx.stroke();ctx.setLineDash([])});
+seriler.forEach(s=>{ctx.strokeStyle=s.renk;ctx.lineWidth=s.kalin||2.5;ctx.setLineDash(s.kesik?[6,5]:[]);ctx.beginPath();let b=false;(s.xs||xs).forEach((x,i)=>{const v=s.ys[i];if(v==null)return;b?ctx.lineTo(X(x),Y(v)):ctx.moveTo(X(x),Y(v));b=true});ctx.stroke();ctx.setLineDash([]);if(!s.kesik){ctx.fillStyle=s.renk;(s.xs||xs).forEach((x,i)=>{const v=s.ys[i];if(v==null)return;ctx.beginPath();ctx.arc(X(x),Y(v),3,0,7);ctx.fill()})}})}
+function cubuk(cv,et,vals,renkler,o){const [ctx,W,H]=hazirla(cv);const x0=58,y0=o.y0||40;const ymin=o.ymin??Math.min(0,...vals.flat()),ymax=o.ymax??Math.max(...vals.flat())*1.12;const Y=eksen(ctx,W,H,x0,y0,ymin,ymax,o.fmt||(v=>v.toFixed(2)),o.ylab);
+const nb=et.length,bw=(W-x0-20)/nb;const ns=Array.isArray(vals[0])?vals[0].length:1;
+et.forEach((e,i)=>{const vv=ns>1?vals[i]:[vals[i]];vv.forEach((v,j)=>{const w=(bw-14)/ns;const x=x0+i*bw+7+j*w;ctx.fillStyle=ns>1?renkler[j]:renkler[i];const y1=Y(Math.max(0,v)),y2=Y(Math.min(0,v));ctx.fillRect(x+1,Math.min(y1,y2),w-2,Math.abs(y2-y1));ctx.fillStyle=css('--text');ctx.font='11px Consolas';ctx.textAlign='center';ctx.fillText((o.vfmt||(t=>t.toFixed(2)))(v),x+w/2,v>=0?y1-4:y2+12)});
+ctx.fillStyle=css('--muted');ctx.font='12px Segoe UI, sans-serif';ctx.textAlign='center';const sat=String(e).split('\n');sat.forEach((s,k)=>ctx.fillText(s,x0+i*bw+bw/2,H-y0+16+k*13))})}
+function thumbs(el,idx,alt){el.innerHTML=idx.map((i,k)=>`<div class="th"><img src="${IMG['tr'+i]}">${alt(i,k)}</div>`).join('')}
+function gal(el,keys,sec){el.innerHTML='';keys.forEach((k,i)=>{const im=new Image();im.src=IMG[k];im.className='pix'+(i===0?' on':'');im.onclick=()=>{[...el.children].forEach(c=>c.classList.remove('on'));im.classList.add('on');sec(i)};el.appendChild(im)})}
+$('#a-acc').textContent=pct(D.e2.acc_test);
+
+/* 1 TEK ÖRNEK */
+let oS=0,oY='IF';
+$('#o-yon').innerHTML=YON.map(y=>`<button data-k="${y}" class="${y==='IF'?'on':''}">${YAD[y]}</button>`).join('');
+$$('#o-yon button').forEach(b=>b.onclick=()=>{oY=b.dataset.k;$$('#o-yon button').forEach(x=>x.classList.toggle('on',x===b));ornekCiz()});
+gal($('#o-gal'),D.e2.demo.map(d=>'te'+d.test),i=>{oS=i;ornekCiz()});
+function ornekCiz(){const d=D.e2.demo[oS],y=d.yontem[oY];$('#o-img').src=IMG['te'+d.test];$('#o-cap').textContent=`Gerçek: ${TR[d.y]} · Tahmin: ${TR[d.tahmin]}`;
+const el=$('#o-bars');el.className='bars';el.innerHTML='';d.p.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,4).forEach(([v,i])=>{const c=i===d.y?'t':(i===d.tahmin?'w':'');el.insertAdjacentHTML('beforeend',`<span class="nm ${c}">${TR[i]}</span><span class="tr"><span class="fl ${c}" style="display:block;width:${v*100}%"></span></span><span class="pv">${(v*100).toFixed(1)}</span>`)});
+const lo=i=>d.loo[i]!==undefined?(d.loo[i]*1000).toFixed(2):'–';
+thumbs($('#o-pro'),y.pro,i=>`${TR[D.ytr[i]]}<span class="mono" style="color:${d.loo[i]>0?css('--ok'):css('--accent')}">${lo(i)}</span>`);
+thumbs($('#o-kar'),y.kar,i=>`${TR[D.ytr[i]]}<span class="mono" style="color:${d.loo[i]>0?css('--ok'):css('--accent')}">${lo(i)}</span>`);
+$('#o-tab').innerHTML='<tr><th class="l">Yöntem</th><th>Spearman (gerçek LOO ile)</th><th>İlk 8 proponent: ort. gerçek etki ×1000</th></tr>'+YON.map(k=>`<tr${k===oY?' style="font-weight:700"':''}><td class="l">${YAD[k]}</td><td>${d.yontem[k].spearman_loo.toFixed(2)}</td><td>${(d.yontem[k].top8_gercek_ort*1000).toFixed(2)}</td></tr>`).join('');
+scCiz()}
+function scCiz(){const d=D.e2.demo[oS],y=d.yontem[oY];const [ctx,W,H]=hazirla($('#o-sc'));const xs=y.skor_aday,ys=d.aday.map(i=>d.loo[i]);const x0=58,y0=36;
+const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);const Y=eksen(ctx,W,H,x0,y0,ymin,ymax,v=>(v*1000).toFixed(2),'gerçek etki ×1000');const X=v=>x0+(v-xmin)/((xmax-xmin)||1)*(W-x0-20);
+ctx.fillStyle=css('--accent');xs.forEach((x,i)=>{ctx.globalAlpha=.75;ctx.beginPath();ctx.arc(X(x),Y(ys[i]),3.5,0,7);ctx.fill()});ctx.globalAlpha=1;ctx.fillStyle=css('--dim');ctx.textAlign='center';ctx.fillText(YAD[oY]+' skoru →',W/2,H-6);
+$('#o-scnot').textContent=`Her nokta bir aday eğitim örneği (${xs.length} örnek). Spearman = ${y.spearman_loo.toFixed(2)}.`}
+
+/* 2 YÖNTEMLER */
+const KART={IF:['Influence function · Koh & Liang 2017','I = −(1/n)∇f(test)ᵀ H⁻¹ ∇ℓ(z_i)','Klasik yöntem. LLM ölçeğinde H yerine EK-FAC (Grosse ve ark. 2023) veya LoGra (2025) kullanılır.'],
+TracIn:['TracIn · Pruthi ve ark. 2020','Σ_t η ∇f_t(test) · (−∇ℓ_t(z_i))','Eğitim boyunca checkpoint\'lerde gradyan çarpımı. Hessian yok.'],
+TRAK:['TRAK · Park ve ark. ICML 2023','φᵢ = P∇fᵢ, τ = φ_testᵀ(ΦᵀΦ)⁻¹ φᵢ (1−pᵢ)','Rastgele izdüşüm + birkaç modellik topluluk. Datamodels\'e yakın sonucu çok daha ucuza verir.'],
+GradKos:['Gradyan kosinüsü · TrackStar / LESS tarzı','cos( H^−½∇f(test), H^−½(−∇ℓ(z_i)) )','Birim norm ve eğrilik düzeltmesi. TrackStar (ICLR 2025) 8B modelde bu fikri kullanır.'],
+CLIP:['CLIP benzerliği · taban çizgisi','cos(e_test, e_i) × (aynı etiket ? 1 : −1)','Model eğitimine bakmaz. Görüntü üretim modellerinde sık kullanılan anlamsal benzerlik taban çizgisi.']};
+$('#y-kart').innerHTML=YON.map(k=>`<div class="mcard"><b>${KART[k][0]}</b><div class="formula">${KART[k][1]}</div><p>${KART[k][2]}</p></div>`).join('');
+$('#y-tab').innerHTML='<tr><th class="l">Test</th>'+YON.map(k=>`<th>${k}</th>`).join('')+'</tr>'+D.e2.demo.map((d,j)=>`<tr><td class="l">${j+1}. ${TR[d.y]}</td>`+YON.map(k=>`<td>${d.yontem[k].spearman_loo.toFixed(2)}</td>`).join('')+'</tr>').join('');
+function yontemCiz(){cubuk($('#y-lds'),YON.map(k=>YAD[k].replace(' ','\n')),YON.map(k=>D.e2.lds[k]),YON.map((k,i)=>i===0?css('--ok'):css('--dim')),{ymin:Math.min(0,...YON.map(k=>D.e2.lds[k])),ymax:1})}
+
+/* 3 GRUPLAR */
+let gS=0;gal($('#g-gal'),D.e3.toplu.map(t=>'te'+t.test),i=>{gS=i;grupCiz()});
+function grupCiz(){const t=D.e3.toplu[gS];$('#g-img').src=IMG['te'+t.test];$('#g-cap').textContent=`${TR[t.y]} · başlangıç margin'i ${t.f0.toFixed(2)}`;
+const ks=t.tek.k;cizgi($('#g-ch'),ks,[{ys:t.tek.tahmin,renk:css('--dim'),kesik:true},{ys:t.tek.gercek,renk:css('--accent')},{xs:t.uyarlamali.k,ys:t.uyarlamali.gercek,renk:css('--ok')}],{logx:true,xt:[1,5,20,80,160],xlab:'çıkarılan örnek sayısı k',ylab:'margin değişimi',yatay:[-t.f0]});
+const f=v=>v==null?'>160':v;$('#g-stat').innerHTML=`<div><span class="n">${f(t.donus_tahmin)}</span><span class="l">IF toplamına göre k</span></div><div><span class="n a">${f(t.donus_tek)}</span><span class="l">gerçek (tek seferde)</span></div><div><span class="n o">${f(t.donus_uyarlamali)}</span><span class="l">gerçek (uyarlamalı)</span></div>`;
+$('#g-not').textContent='Sayılar: tahminin değişmesi (margin < 0) için çıkarılması gereken en az örnek sayısı.'}
+let lS=0;gal($('#lg-gal'),D.e2.demo.map(d=>'te'+d.test),i=>{lS=i;logoCiz()});
+function logoCiz(){const j=D.e2.demo[lS].test,g=D.e3.grup;const ger=g.gercek.map(r=>r[j]),tah=g.tahmin.map(r=>r[j]);const o=ger.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x[1]);
+cubuk($('#lg-ch'),o.map(i=>'küme '+i+'\n'+TR[g.grup_sinif[i].indexOf(Math.max(...g.grup_sinif[i]))]),o.map(i=>[ger[i],tah[i]]),[css('--accent'),css('--dim')],{vfmt:v=>v.toFixed(2),ylab:'margin düşüşü'});
+const b=o[0];$('#lg-bas').textContent=`En etkili küme: ${b} (${g.boyut[b]} örnek)`;thumbs($('#lg-uye'),D.grup_ornek[b],i=>TR[D.ytr[i]]);
+const ort=g.spearman_test.reduce((a,c)=>a+c,0)/g.spearman_test.length;$('#lg-take').textContent=`Kümeler arasında sıralama çoğu zaman doğru (ortalama Spearman ${ort.toFixed(2)}), ama büyüklük yanlış: En etkili kümede gerçek etki, IF toplamının yaklaşık ${g.oran_gercek_tahmin.toFixed(1)} katı (500 test görüntüsünün medyanı). Benzer örnekler birbirinin yerini tutar ve birlikte çıkarılınca etki büyür.`}
+
+/* 4 TEMİZLEME */
+const RK=[css('--ok'),css('--warn'),css('--accent'),css('--dim')];
+function temizCiz(){const y=D.e3.yanlis_etiket;const ad=Object.keys(y.egriler);cizgi($('#t-ch'),y.oran.map(v=>v*100),ad.map((a,i)=>({ys:y.egriler[a],renk:RK[i]})),{ymin:0,ymax:1,fmt:pct,xt:[0,5,10,15,20,25,30],xlab:'incelenen veri oranı (%)',ylab:'bulunan bozuk etiket'});
+$('#t-leg').innerHTML=ad.map((a,i)=>`<span style="color:${RK[i]}">● ${a}</span>`).join('');
+const t=D.e3.temizleme;const a2=Object.keys(t.egriler);cizgi($('#t-ch2'),t.k,a2.map((a,i)=>({ys:t.egriler[a],renk:[RK[0],RK[1],RK[3]][i]})),{fmt:v=>(v*100).toFixed(1)+'%',xlab:'çıkarılan örnek sayısı',ylab:'test doğruluğu'});
+$('#t-leg2').innerHTML=a2.map((a,i)=>`<span style="color:${[RK[0],RK[1],RK[3]][i]}">● ${a}</span>`).join('')}
+
+/* 5 SEÇİM */
+function secimCiz(){const s=D.e3.secim;cubuk($('#s-ch'),['LESS tarzı\n%10','Rastgele\n%10','Tüm veri\n%100'],[s.less[0],s.rastgele[0],s.tum[0]],[css('--ok'),css('--dim'),css('--muted')],{ymin:0,ymax:1,fmt:pct,vfmt:v=>(v*100).toFixed(0)+'%'});
+cubuk($('#s-ch2'),TR,s.less_sinif,TR.map((t,i)=>(i===3||i===5)?css('--ok'):css('--dim')),{ymin:0,vfmt:v=>v.toFixed(0),fmt:v=>v.toFixed(0),y0:44});
+$('#s-not').textContent=`LESS her alt görev (kedi, köpek) için ayrı skor hesaplar ve her birinden eşit sayıda örnek seçer. Bu yüzden seçilen veri yalnızca kedi ve köpek örneklerinden oluşur. Hedef görevde doğruluk artar (kedi ${pct(s.less[2])}, köpek ${pct(s.less[3])}). Ama 10 sınıfın tamamında doğruluk ${pct(s.less[1])} olur (rastgele seçim: ${pct(s.rastgele[1])}). Hedefli seçim, genel beceriyi feda eder.`}
+
+/* 6 LLM */
+const L=D.e4;const LY=Object.keys(L.yontem);
+$('#l-q').innerHTML=L.sorgu.map((q,i)=>`<option value="${i}">${q}</option>`).join('');$('#l-q').onchange=llmCiz;
+$('#l-d').innerHTML=Object.keys(L.cikar).map(k=>`<option value="${k}">${L.sorgu[+k]}</option>`).join('');$('#l-d').onchange=llmCiz;
+const TURAD={bilgi:'bilgi',ilgili:'ilgili',yaniltici:'yanıltıcı',dolgu:'dolgu'};
+function llmCiz(){const q=+$('#l-q').value;$('#l-ust').innerHTML=LY.map(a=>`<h3 style="margin-top:10px">${a}</h3>`+L.yontem[a].ust5[q].map(i=>`<div class="doc"><span class="no">#${i}</span><span class="tag ${L.tur[i]}">${TURAD[L.tur[i]]}</span><span>${L.belge[i]}</span></div>`).join('')).join('');
+cubuk($('#l-rec'),LY.map(a=>a.split(' (')[0].replace(' ','\n')),LY.map(a=>L.yontem[a].recall2),LY.map(()=>css('--ok')),{ymin:0,ymax:1,y0:44});
+const k=$('#l-d').value,c=L.cikar[k];const ad=Object.keys(c.sonuc);const vv=ad.map(a=>c.sonuc[a].logp-c.taban);cubuk($('#l-cik'),ad.map(a=>a.replace(' (','\n(').replace('birlikte','\nbirlikte').replace('belgesi','\nbelgesi')),vv,ad.map(a=>a.includes('bilgi')?css('--ok'):(a.includes('Rastgele')?css('--dim'):css('--accent'))),{y0:58,ylab:'Δ log p(hedef)',vfmt:v=>v.toFixed(0),fmt:v=>v.toFixed(0),ymin:Math.min(...vv)*1.2,ymax:Math.max(6,...vv)*1.4});
+const dl=x=>(c.sonuc[x].logp-c.taban).toFixed(0);let t='Turuncu: her yöntemin en üstteki 2 metni çıkarıldı. Yeşil: bilgi metinleri tek tek ve birlikte çıkarıldı. Gri: rastgele 2 metin. ';
+if(k==='0'){t+=`Gradyan yöntemleri bir bilgi metnini (#0) ve başka bir ülkenin aynı kalıptaki cümlesini (#20, "The capital of Druvelia is Paskarn.") seçti. Bu iki metni çıkarmak (${dl('TracIn (gradyan çarpımı)')}), iki bilgi metnini çıkarmaktan (${dl('İki bilgi belgesi birlikte')}) daha çok zarar verdi. Yani en etkili metin, bilgiyi içeren metin olmak zorunda değildir: Kalıbı öğreten metin de etkilidir. TrackStar makalesi bunu attribution ile influence arasındaki fark olarak anlatır.`;
+const T=L.tohum_kontrol;if(T){const v=Object.values(T.tohum);t+=` Kontrol: İki farklı tohumla tekrar: gradyan metinleri ${v.map(x=>x['Gradyan yöntemleri (ilk 2)'].toFixed(0)).join(', ')}; bilgi metinleri ${v.map(x=>x['İki bilgi belgesi birlikte'].toFixed(0)).join(', ')}; rastgele ${v.map(x=>x['Rastgele 2 belge'].toFixed(0)).join(', ')}.`}}
+else{t+=`Bu sorguda rastgele 2 metni çıkarmak bile ${dl('Rastgele 2 belge')} değişim verdi. Eğitimin rastgeleliği büyüktür: Tek bir yeniden eğitimle sonuç kesin değildir. Büyük modellerde de influence ölçümü bu yüzden birçok tohum ister.`}
+$('#l-take').textContent=t}
+
+function ciz(){if(cur==='ornek')ornekCiz();if(cur==='yontem')yontemCiz();if(cur==='grup'){grupCiz();logoCiz()}if(cur==='temiz')temizCiz();if(cur==='secim')secimCiz();if(cur==='llm')llmCiz()}
+window.addEventListener('resize',ciz);
+try{const v=localStorage.getItem('tlab');if(v&&VIEWS.some(x=>x[0]===v))git(v)}catch(e){}
+</script>
+</body>
+</html>

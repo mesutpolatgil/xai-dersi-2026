@@ -101,6 +101,43 @@ def imagenette(n_sinif=20, bolum='val', tohum=0):
     return out
 
 
+def imagenette_dilim(bas, n, bolum='val'):
+    """Her sınıfın görüntülerini sabit bir sırayla (tohum 0) karıştırır ve [bas, bas+n) dilimini alır.
+    Farklı dilimler birbirinden kesin olarak ayrıktır. imagenette(20, tohum=0) ile dilim(0, 20) aynıdır."""
+    rng = random.Random(0)
+    kok = glob.glob(os.path.join(VERI, 'imagenette2-*'))[0]
+    out = []
+    for i, (kl, _, _) in enumerate(SINIFLAR):
+        yollar = sorted(glob.glob(os.path.join(kok, bolum, kl, '*.JPEG')))
+        rng.shuffle(yollar)
+        out += [(y, i) for y in yollar[bas:bas + n]]
+    return out
+
+
+def wilson(k, n, z=1.96):
+    """Bir oran için %95 Wilson güven aralığı."""
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    d = 1 + z * z / n
+    m = (p + z * z / (2 * n)) / d
+    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (max(0.0, m - h), min(1.0, m + h))
+
+
+def mcnemar(a, b):
+    """Aynı örneklerde iki ikili sonuç (0/1 listeleri) için kesin McNemar testi p değeri."""
+    from math import comb
+    n01 = sum(1 for x, y in zip(a, b) if x and not y)
+    n10 = sum(1 for x, y in zip(a, b) if y and not x)
+    n = n01 + n10
+    if n == 0:
+        return 1.0
+    k = min(n01, n10)
+    p = 2 * sum(comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, p)
+
+
 def pgd(f_kayip, x, eps, adim, alfa=None, rastgele=True):
     """f_kayip(x_adv) -> büyütülecek skaler. L∞ topu, [0,1] kırpma."""
     alfa = alfa or max(eps / 4, 1 / 255 / 4)

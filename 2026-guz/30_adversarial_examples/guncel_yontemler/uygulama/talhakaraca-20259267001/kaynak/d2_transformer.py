@@ -53,4 +53,8 @@ for eps in EPSLER:
                 basari += (ortak.logits(m, xa, T).argmax(1) != Y[i:i + 10]).sum().item()
         sonuc[f'{ad}_{round(eps * 255)}'] = basari / len(X)
         print(f'eps={eps * 255:.0f}/255 {ad}: başarı {basari / len(X):.2f}', flush=True)
-json.dump(sonuc, open(f'{C}/d2_{N_SINIF}.json', 'w'))
+yol = f'{C}/d2_{N_SINIF}.json'
+eski = json.load(open(yol)) if os.path.exists(yol) else {}
+eski.update({k: v for k, v in sonuc.items() if k not in ('eps',)})
+eski['eps'] = sorted(set(eski.get('eps', []) + EPSLER))
+json.dump(eski, open(yol, 'w'))
