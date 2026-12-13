@@ -45,6 +45,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb400;outline-offse
  <label>Kutu sayısı K: <span id="kv">20</span><input id="K" type="range" min="5" max="50" step="1" value="20"></label>
  <button class="act" id="yeni">Yeni veri çek</button>
  <button class="act alt" id="tur">50 tekrar turnuvası</button>
+ <span id="turKisa" style="font-weight:700;align-self:center" aria-live="polite"></span>
 </div>
 </header>
 
@@ -188,7 +189,7 @@ function uzak(p,X){return!X.some(x=>(x[0]-p[0])**2+(x[1]-p[1])**2<0.01)}
 
 let R=null;
 function calistir(){
- const v=veri(S.seed);D=v;model=egit(v.X,v.y,v.r);R=hesap(v.X,model);ciz();
+ TUR=null;const v=veri(S.seed);D=v;model=egit(v.X,v.y,v.r);R=hesap(v.X,model);ciz();
 }
 const fmt=(v,d=2)=>v.toFixed(d).replace(".",",");
 function eksen(svg){const w=svg.clientWidth||600,h=+svg.getAttribute("height");return{w,h,l:44,r:12,t:10,b:34}}
@@ -235,37 +236,58 @@ function skor(){
  const mx=Math.max(...R.flatMap(r=>Object.values(r.err)));
  el.innerHTML=R.map((r,j)=>`<div class="grp"><h3>X${j+1}</h3>${["ALE","PD","M"].map(k=>`<div class="row"><span>${k}</span><div class="bar" style="--c:var(--${k.toLowerCase()});width:${Math.max(2,100*r.err[k]/mx)}%"></div><span class="v">${fmt(r.err[k],3)}</span></div>`).join("")}</div>`).join("");
 }
-function ciz(){sc();ef();skor()}
+let TUR=null;
+function ciz(){sc();if(TUR)turCiz(...TUR);else ef();skor()}
 
 function seg(id,obj,key){
  const el=$(id);el.innerHTML=Object.entries(obj).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${S[key]===k}">${typeof v==="string"?v:v.ad}</button>`).join("");
- el.onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.k;[...el.children].forEach(c=>c.setAttribute("aria-pressed",c===b));$("turSonuc").textContent="";calistir()};
+ el.onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.k;[...el.children].forEach(c=>c.setAttribute("aria-pressed",c===b));$("turSonuc").textContent="";$("turKisa").textContent="";calistir()};
 }
 seg("fn",FN,"fn");seg("mdl",MD,"mdl");
 $("oz").innerHTML=["X1","X2"].map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}">${t}</button>`).join("");
-$("oz").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.oz=+b.dataset.i;[...$("oz").children].forEach(c=>c.setAttribute("aria-pressed",c===b));ef()};
+$("oz").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.oz=+b.dataset.i;TUR=null;[...$("oz").children].forEach(c=>c.setAttribute("aria-pressed",c===b));ef()};
 function rTahmin(){const s=S.sig*S.sig,v=1/12;return v/(v+s)}
 $("sig").oninput=e=>{S.sig=+e.target.value;$("rv").textContent=fmt(rTahmin())};
-$("sig").onchange=()=>{$("turSonuc").textContent="";calistir()};
+$("sig").onchange=()=>{$("turSonuc").textContent="";$("turKisa").textContent="";calistir()};
 $("n").oninput=e=>{S.n=+e.target.value;$("nv").textContent=S.n};$("n").onchange=calistir;
-$("K").oninput=e=>{S.K=+e.target.value;$("kv").textContent=S.K};$("K").onchange=()=>{R=hesap(D.X,model);ciz()};
+$("K").oninput=e=>{S.K=+e.target.value;$("kv").textContent=S.K};$("K").onchange=()=>{TUR=null;R=hesap(D.X,model);ciz()};
 $("xs").oninput=e=>{S.xs=+e.target.value;$("xsv").textContent=fmt(S.xs);sc()};
 $("yeni").onclick=()=>{S.seed++;calistir()};
+let turNo=0;
+function turCiz(C,g,j,t){
+ const svg=$("ef"),A=eksen(svg),G=FN[S.fn].g[j];
+ const gt=g.map(G),mg=gt.reduce((a,b)=>a+b)/gt.length,tr=gt.map(v=>v-mg);
+ let lo=-0.6,hi=0.6;[...C.ALE,...C.PD,tr].forEach(c=>c.forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)}));
+ const px=v=>A.l+(v-g[0])/(g[g.length-1]-g[0])*(A.w-A.l-A.r),py=v=>A.h-A.b-(v-lo)/(hi-lo)*(A.h-A.t-A.b);
+ const pl=(c,col,w,o)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" points="${c.map((v,i)=>px(g[i]).toFixed(1)+","+py(v).toFixed(1)).join(" ")}"/>`;
+ let h="";[lo*0.8,0,hi*0.8].forEach(v=>h+=`<line x1="${A.l}" x2="${A.w-A.r}" y1="${py(v)}" y2="${py(v)}" stroke="var(--line)"/><text x="${A.l-6}" y="${py(v)+4}" text-anchor="end">${fmt(v)}</text>`);
+ h+=C.PD.map(c=>pl(c,"var(--pd)",1.5,.45)).join("")+C.ALE.map(c=>pl(c,"var(--ale)",1.5,.55)).join("")+pl(tr,"var(--true)",4,1);
+ h+=`<text x="${A.w-A.r}" y="${A.h-A.b-6}" text-anchor="end">X${j+1}</text>`;
+ svg.innerHTML=h;$("lgTrue").hidden=false;
+ $("etkiBaslik").textContent=`Turnuva: X${j+1} için ${t} veri setinin eğrileri`;
+ $("etkiNot").textContent="Her ince çizgi bir veri setinde eğitilen modelin grafiği. Mavi ALE eğrileri kalın siyah gerçeğin üstünde toplanıyor, turuncu PD eğrileri savruluyor (makalenin Şekil 7’si). Herhangi bir ayarı değiştirince normal görünüme döner.";
+}
+function cubuk(baslik,obj,mx,f){return`<div class="grp"><h3>${baslik}</h3>${["ALE","PD","M"].map(k=>`<div class="row"><span>${k}</span><div class="bar" style="--c:var(--${k.toLowerCase()});width:${Math.max(2,100*obj[k]/mx)}%"></div><span class="v">${f(obj[k])}</span></div>`).join("")}</div>`}
 $("tur").onclick=()=>{
- if(!FN[S.fn].g){$("turSonuc").textContent="Turnuva yalnız gerçek ana etkisi tanımlı fonksiyonlarda çalışır.";return}
- const b=$("tur");b.disabled=true;$("turSonuc").textContent="Turnuva sürüyor…";
- const E={ALE:[],PD:[],M:[]};let kaz={ALE:0,PD:0,M:0},t=0;
+ if(!FN[S.fn].g){$("turSonuc").textContent="Turnuva yalnız gerçek ana etkisi tanımlı fonksiyonlarda çalışır.";$("turKisa").textContent="X1 · X2’de turnuva yok";return}
+ turNo++;const taban=100000*turNo+1000*S.seed,j=S.oz;
+ const b=$("tur");b.disabled=true;$("turSonuc").textContent="";$("ef").scrollIntoView({behavior:"smooth",block:"center"});
+ const g=Array.from({length:31},(_,i)=>0.05+0.9*i/30);
+ const E={ALE:[],PD:[],M:[]},kaz={ALE:0,PD:0,M:0},C={ALE:[],PD:[]};let t=0;
  const adim=()=>{
-  for(let q=0;q<5&&t<50;q++,t++){const v=veri(1000+t),f=egit(v.X,v.y,v.r),r=hesap(v.X,f);
-   for(const j of[0,1]){const e=r[j].err;for(const k in E)E[k].push(e[k]);const w=Object.keys(e).reduce((a,c)=>e[c]<e[a]?c:a);kaz[w]++}}
-  $("turSonuc").textContent=`Turnuva sürüyor… ${t}/50`;
+  for(let q=0;q<2&&t<50;q++,t++){const v=veri(taban+t),f=egit(v.X,v.y,v.r),r=hesap(v.X,f);
+   for(const jj of[0,1]){const e=r[jj].err;for(const k in E)E[k].push(e[k]);const w=Object.keys(e).reduce((a,c)=>e[c]<e[a]?c:a);kaz[w]++}
+   for(const k of["ALE","PD"]){const y=k==="ALE"?r[j].a:r[j].p,c=g.map(x=>interp(r[j].z,y,x)),m=c.reduce((a,b)=>a+b)/c.length;C[k].push(c.map(x=>x-m))}}
+  TUR=[C,g,j,t];turCiz(C,g,j,t);$("turKisa").textContent=`Turnuva sürüyor… ${t}/50`;
   if(t<50)setTimeout(adim,0);else{
    const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
-   $("turSonuc").innerHTML=`<b>50 veri seti × 2 öznitelik:</b> medyan hata ALE ${fmt(med(E.ALE),3)}, PD ${fmt(med(E.PD),3)}, M ${fmt(med(E.M),3)}. En yakın grafik: ALE ${kaz.ALE} kez, PD ${kaz.PD} kez, M ${kaz.M} kez. En kötü PD hatası ${fmt(Math.max(...E.PD),3)}.`;
+   const M={ALE:med(E.ALE),PD:med(E.PD),M:med(E.M)};
+   $("turSonuc").innerHTML=`<h3 style="margin:18px 0 6px">Turnuva ${turNo}: 50 yeni veri seti × 2 öznitelik = 100 yarış</h3><div class="rows">${cubuk("Gerçeğe en yakın grafik (kaç yarışta)",kaz,100,v=>v)}${cubuk("Medyan hata (kısa daha iyi)",M,Math.max(...Object.values(M)),v=>fmt(v,3))}</div><p class="note">En kötü PD hatası ${fmt(Math.max(...E.PD),3)}, en kötü ALE hatası ${fmt(Math.max(...E.ALE),3)}. Her basışta yeni 50 veri seti çekilir; korelasyonu düşürüp tekrar deneyin.</p>`;
+   $("turKisa").textContent=`Turnuva ${turNo}: ALE ${kaz.ALE}/100 kez en yakın`;
    b.disabled=false}
- };setTimeout(adim,20);
+ };setTimeout(adim,30);
 };
-new ResizeObserver(()=>{if(R)ciz()}).observe(document.body);
+let sonW=0;new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==sonW){sonW=w;if(R)ciz()}}).observe(document.body);
 $("rv").textContent=fmt(rTahmin());
 calistir();
 }
