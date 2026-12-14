@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALE laboratuvarı</title>
+<meta name="claude:search" content="Apley ve Zhu (2020) makalesine bağlı etkileşimli bir laboratuvar: korelasyonlu iki öznitelikten veri üretilir, tarayıcıda bir regresyon ağacı ya da orman eğitilir ve ALE, PD ve M grafikleri gerçek etkiyle karşılaştırılır. Saçılım grafiğinde PD'nin veri dışında kalan değerlendirme noktaları ve ALE'nin kullandığı komşu kutu görülür. Kısmi bağımlılık ve biriktirilmiş yerel etkiler için bir oyun alanı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0d1b14,#e9f3ee);--mut:light-dark(#4d5a53,#a8b9b0);--line:light-dark(#d9e0dc,#23382d);--card:light-dark(#f3f6f4,#0b2219);--ale:light-dark(#1f6f8b,#5ab4d4);--pd:light-dark(#d9690f,#f39a4c);--m:light-dark(#8c8c8c,#9aa4a0);--true:light-dark(#111,#f2f2f2);--acc:#00a86b;--pink:light-dark(#ffd6e0,#4a2430)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1,h2{line-height:1.05;margin:0}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.band{background:var(--acc);color:#04140d;padding-bottom:18px}
+header h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+header p{margin:8px 0 0;max-width:70ch;font-size:17px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;margin-top:16px}
+.ctl label{display:grid;gap:2px;font-size:14px;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;border:2px solid #04140d;border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:#04140d;padding:9px 13px;min-height:44px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:#04140d;color:#fff}
+input[type=range]{width:170px;accent-color:#04140d;min-height:30px}
+.act{background:#04140d;color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
+.act.alt{background:var(--pink);color:#04140d}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+</style>
+<header class="band">
+<h1>ALE laboratuvarı</h1>
+<p>Apley ve Zhu (2020) deneyini tarayıcıda yeniden kurun: iki öznitelik birbirine bağlı, bir ağaç modeli eğitiliyor ve ALE, PD ile M grafiği gerçek etkiyle yarışıyor.</p>
+<div class="ctl">
+ <label>Gerçek fonksiyon<div class="seg" id="fn"></div></label>
+ <label>Model<div class="seg" id="mdl"></div></label>
+ <label>Korelasyon: <span id="rv">0,95</span><input id="sig" type="range" min="0.02" max="0.45" step="0.01" value="0.05"></label>
+ <label>Gözlem: <span id="nv">200</span><input id="n" type="range" min="100" max="800" step="50" value="200"></label>
+ <label>Kutu sayısı K: <span id="kv">20</span><input id="K" type="range" min="5" max="50" step="1" value="20"></label>
+ <button class="act" id="yeni">Yeni veri çek</button>
+ <button class="act alt" id="tur">50 tekrar turnuvası</button>
+ <span id="turKisa" style="font-weight:700;align-self:center" aria-live="polite"></span>
+</div>
+</header>
+
+<style>
+main.band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px}
+@media(max-width:860px){main.band{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure h2{font-size:20px;font-weight:800;margin-bottom:4px}
+figure .sub{color:var(--mut);font-size:15px;margin:0 0 8px}
+svg{width:100%;display:block;overflow:visible}
+svg text{fill:var(--mut);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+.tabs{display:flex;gap:8px;margin-bottom:6px}
+.tabs button{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.xs{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.xs input{flex:1;accent-color:var(--pd)}
+.big{font-size:clamp(28px,4vw,40px);font-weight:800;color:var(--pd);line-height:1}
+</style>
+<main class="band">
+<figure>
+ <h2>PD nereye bakıyor, ALE nereye?</h2>
+ <p class="sub">Kaydırıcıyla bir X1 değeri seçin. PD, bu değeri bütün satırlara yapıştırıyor; ALE yalnız o kutudaki gerçek gözlemleri kullanıyor.</p>
+ <svg id="sc" height="330" role="img" aria-label="X1-X2 saçılım grafiği, PD ve ALE değerlendirme noktalarıyla"></svg>
+ <div class="xs"><span>X1 =</span><input id="xs" type="range" min="0" max="1" step="0.01" value="0.3" aria-label="İncelenen X1 değeri"><span id="xsv">0,30</span></div>
+ <p style="margin:10px 0 0"><span class="big" id="veriDisi">%0</span> &nbsp;PD'nin bu X1 değerinde kullandığı noktaların veri bulutunun dışında kalan kısmı. Bütün ızgarada: <b id="veriDisiTop">%0</b>. ALE: <b id="aleDisi">%0</b>.</p>
+ <div class="legend"><span style="--c:var(--ink)">eğitim verisi</span><span style="--c:var(--pd)">PD noktaları (kesikli: veri dışı)</span><span style="--c:var(--ale)">ALE kutusu</span></div>
+</figure>
+
+<figure>
+ <h2 id="etkiBaslik">X1'in etkisi</h2>
+ <div class="tabs" id="oz"></div>
+ <p class="sub" id="etkiNot"></p>
+ <svg id="ef" height="330" role="img" aria-label="Seçilen özniteliğin etkisi: gerçek, ALE, PD ve M"></svg>
+ <div class="legend"><span id="lgTrue" style="--c:var(--true)">gerçek etki</span><span style="--c:var(--ale)">ALE</span><span style="--c:var(--pd)">PD</span><span style="--c:var(--m)">M grafiği</span></div>
+</figure>
+</main>
+
+<style>
+.score{background:var(--card);border-top:4px solid var(--acc)}
+.score h2{font-size:24px;font-weight:800;margin-bottom:6px}
+.score .sub{color:var(--mut);margin:0 0 14px;max-width:75ch}
+.rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px 36px}
+.row{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.6em;gap:10px;align-items:center;margin:6px 0;font-weight:600}
+.bar{height:22px;border-radius:5px;background:var(--c)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums}
+.grp h3{margin:0 0 4px;font-size:17px}
+#turSonuc{margin-top:14px;font-size:16px}
+.note{font-size:14px;color:var(--mut);margin-top:16px;max-width:80ch}
+</style>
+<section class="band score">
+ <h2>Skor tablosu: gerçeğe uzaklık</h2>
+ <p class="sub" id="skorNot">Her çubuk, grafiğin gerçek etkiden ortalama uzaklığı (merkezlenmiş RMSE). Kısa çubuk daha iyi.</p>
+ <div class="rows" id="skor"></div>
+ <div id="turSonuc"></div>
+ <p class="note">Veri üretimi makalenin 4. bölümündeki gibi: X1 ve X2, x2 = x1 doğrusu boyunca düzgün dağılır, ikisine de N(0, σ²) gürültü eklenir. Ağaç en çok 100 yapraklı bir regresyon ağacıdır; orman 30 ağaçlı bir torbalamadır. Gerçek etkiler ancak bir sabit farkıyla tanımlı olduğu için bütün eğriler eğitim noktalarında ortalaması sıfır olacak biçimde merkezlenir. Kaynak: Apley, D. W. ve Zhu, J. (2020), Journal of the Royal Statistical Society Series B, 82(4), 1059–1086.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FN={
+ kare:{ad:"X1 + X2² (makale)",f:(a,b)=>a+b*b,g:[x=>x,x=>x*x]},
+ esik:{ad:"Eşik: 1[X1>0,5] + X2",f:(a,b)=>(a>0.5?1:0)+b,g:[x=>x>0.5?1:0,x=>x]},
+ carp:{ad:"X1 · X2 (etkileşim)",f:(a,b)=>a*b,g:null}
+};
+const MD={agac:"Ağaç",orman:"Orman"};
+const S={fn:"kare",mdl:"agac",oz:0,sig:0.05,n:200,K:20,xs:0.3,seed:1};
+let D=null,model=null;
+
+// tekrarlanabilir rastgele sayılar
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function normal(r){let u=0,v=0;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function veri(seed){
+ const r=rng(seed),X=[],y=[],f=FN[S.fn].f;
+ for(let i=0;i<S.n;i++){const x=r();const a=x+S.sig*normal(r),b=x+S.sig*normal(r);X.push([a,b]);y.push(f(a,b))}
+ return{X,y,r};
+}
+// en iyi önce büyüyen regresyon ağacı (en çok L yaprak)
+function agac(X,y,idx,L){
+ const node=ix=>{const m=ix.reduce((s,i)=>s+y[i],0)/ix.length;return{ix,m}};
+ function best(nd){
+  const ix=nd.ix;if(ix.length<4)return null;let bst=null;
+  for(let j=0;j<2;j++){
+   const o=[...ix].sort((p,q)=>X[p][j]-X[q][j]);let sl=0,ql=0,st=0,qt=0;
+   for(const i of o){st+=y[i];qt+=y[i]*y[i]}
+   for(let k=0;k<o.length-1;k++){const v=y[o[k]];sl+=v;ql+=v*v;const nl=k+1,nr=o.length-nl;
+    if(X[o[k]][j]===X[o[k+1]][j]||nl<2||nr<2)continue;
+    const sse=(ql-sl*sl/nl)+((qt-ql)-(st-sl)**2/nr);
+    const gain=(qt-st*st/o.length)-sse;
+    if(!bst||gain>bst.gain)bst={gain,j,t:(X[o[k]][j]+X[o[k+1]][j])/2,L:o.slice(0,nl),R:o.slice(nl)};}
+  }
+  return bst;
+ }
+ const root=node(idx);root.b=best(root);const leaves=[root];
+ while(leaves.length<L){
+  let k=-1,g=1e-12;leaves.forEach((l,i)=>{if(l.b&&l.b.gain>g){g=l.b.gain;k=i}});if(k<0)break;
+  const l=leaves[k],b=l.b;l.j=b.j;l.t=b.t;l.lft=node(b.L);l.rgt=node(b.R);l.lft.b=best(l.lft);l.rgt.b=best(l.rgt);
+  leaves.splice(k,1,l.lft,l.rgt);
+ }
+ return x=>{let n=root;while(n.lft)n=x[n.j]<=n.t?n.lft:n.rgt;return n.m};
+}
+function egit(X,y,r){
+ const all=X.map((_,i)=>i);
+ if(S.mdl==="agac")return agac(X,y,all,100);
+ const T=[];for(let t=0;t<30;t++){const b=all.map(()=>Math.floor(r()*X.length));T.push(agac(X,y,b,100))}
+ return x=>T.reduce((s,f)=>s+f(x),0)/T.length;
+}
+// ALE, PD, M (ale_yontem.py ile aynı tanımlar)
+function sinir(x,K){const s=[...x].sort((a,b)=>a-b),z=[];for(let k=0;k<=K;k++){const p=k/K*(s.length-1),i=Math.floor(p);z.push(s[i]+(s[Math.min(i+1,s.length-1)]-s[i])*(p-i))}return[...new Set(z)]}
+function kutu(v,z){let k=1;while(k<z.length-1&&v>z[k])k++;return k}
+function ale(f,X,j,z){
+ const K=z.length-1,n=Array(K+1).fill(0),s=Array(K+1).fill(0);
+ for(const x of X){const k=kutu(x[j],z),u=[...x],l=[...x];u[j]=z[k];l[j]=z[k-1];n[k]++;s[k]+=f(u)-f(l)}
+ const g=[0];for(let k=1;k<=K;k++)g.push(g[k-1]+(n[k]?s[k]/n[k]:0));
+ let c=0;for(let k=1;k<=K;k++)c+=n[k]*(g[k-1]+g[k])/2;c/=X.length;
+ return g.map(v=>v-c);
+}
+function pdp(f,X,j,z){const o=z.map(v=>X.reduce((s,x)=>{const u=[...x];u[j]=v;return s+f(u)},0)/X.length);const m=o.reduce((a,b)=>a+b)/o.length;return o.map(v=>v-m)}
+function mplot(f,X,j,z){
+ const K=z.length-1,n=Array(K+1).fill(0),s=Array(K+1).fill(0);
+ for(const x of X){const k=kutu(x[j],z);n[k]++;s[k]+=f(x)}
+ const xs=[],ys=[];let c=0;for(let k=1;k<=K;k++)if(n[k]){xs.push((z[k-1]+z[k])/2);ys.push(s[k]/n[k]);c+=s[k]}
+ c/=X.length;return{xs,ys:ys.map(v=>v-c)};
+}
+function interp(xs,ys,v){if(v<=xs[0])return ys[0];for(let i=1;i<xs.length;i++)if(v<=xs[i]){const t=(v-xs[i-1])/(xs[i]-xs[i-1]||1);return ys[i-1]+t*(ys[i]-ys[i-1])}return ys[ys.length-1]}
+function hata(xs,ys,X,j,g){
+ const e=X.map(x=>interp(xs,ys,x[j])),t=X.map(x=>g(x[j]));
+ const me=e.reduce((a,b)=>a+b)/e.length,mt=t.reduce((a,b)=>a+b)/t.length;
+ return Math.sqrt(e.reduce((s,v,i)=>s+(v-me-t[i]+mt)**2,0)/e.length);
+}
+function hesap(X,f){
+ const out=[];
+ for(let j=0;j<2;j++){const z=sinir(X.map(x=>x[j]),S.K);const a=ale(f,X,j,z),p=pdp(f,X,j,z),m=mplot(f,X,j,z);
+  const g=FN[S.fn].g;out.push({z,a,p,m,err:g?{ALE:hata(z,a,X,j,g[j]),PD:hata(z,p,X,j,g[j]),M:hata(m.xs,m.ys,X,j,g[j])}:null})}
+ return out;
+}
+// veri dışı: yarıçap 0,1 içinde hiç eğitim noktası yoksa
+function uzak(p,X){return!X.some(x=>(x[0]-p[0])**2+(x[1]-p[1])**2<0.01)}
+
+let R=null;
+function calistir(){
+ TUR=null;const v=veri(S.seed);D=v;model=egit(v.X,v.y,v.r);R=hesap(v.X,model);ciz();
+}
+const fmt=(v,d=2)=>v.toFixed(d).replace(".",",");
+function eksen(svg){const w=svg.clientWidth||600,h=+svg.getAttribute("height");return{w,h,l:44,r:12,t:10,b:34}}
+function sc(){
+ const svg=$("sc"),A=eksen(svg),X=D.X;
+ const xr=[-0.2,1.2],yr=[-0.2,1.2];
+ const px=v=>A.l+(v-xr[0])/(xr[1]-xr[0])*(A.w-A.l-A.r),py=v=>A.h-A.b-(v-yr[0])/(yr[1]-yr[0])*(A.h-A.t-A.b);
+ const z=R[0].z,k=kutu(S.xs,z);let h="";
+ for(const t of [0,0.5,1])h+=`<line x1="${px(t)}" x2="${px(t)}" y1="${A.t}" y2="${A.h-A.b}" stroke="var(--line)"/><text x="${px(t)}" y="${A.h-12}" text-anchor="middle">${fmt(t,1)}</text><line y1="${py(t)}" y2="${py(t)}" x1="${A.l}" x2="${A.w-A.r}" stroke="var(--line)"/><text x="${A.l-6}" y="${py(t)+4}" text-anchor="end">${fmt(t,1)}</text>`;
+ h+=`<text x="${A.w-A.r}" y="${A.h-A.b-6}" text-anchor="end">X1</text><text x="${A.l+4}" y="${A.t+12}">X2</text>`;
+ h+=`<rect x="${px(z[k-1])}" width="${Math.max(2,px(z[k])-px(z[k-1]))}" y="${A.t}" height="${A.h-A.t-A.b}" fill="var(--ale)" opacity=".14"/>`;
+ let ic=0;
+ for(const x of X){const inn=x[0]>z[k-1]&&x[0]<=z[k];h+=`<circle cx="${px(x[0])}" cy="${py(x[1])}" r="${inn?4.2:2.6}" fill="${inn?"var(--ale)":"var(--ink)"}" opacity="${inn?1:.55}"/>`}
+ for(const x of X){const out=uzak([S.xs,x[1]],X);if(out)ic++;h+=`<circle cx="${px(S.xs)}" cy="${py(x[1])}" r="3" fill="${out?"none":"var(--pd)"}" stroke="var(--pd)" stroke-width="1.5" ${out?'stroke-dasharray="2 2"':''}/>`}
+ svg.innerHTML=h;
+ $("veriDisi").textContent="%"+Math.round(100*ic/X.length);
+ // bütün ızgara için (örneklem)
+ let a=0,b=0,c=0;const st=Math.max(1,Math.floor(X.length/80));
+ for(const v of z)for(let i=0;i<X.length;i+=st){b++;if(uzak([v,X[i][1]],X))a++}
+ let ca=0,cb=0;for(let i=0;i<X.length;i+=st){const x=X[i],kk=kutu(x[0],z);cb+=2;if(uzak([z[kk],x[1]],X))ca++;if(uzak([z[kk-1],x[1]],X))ca++}
+ $("veriDisiTop").textContent="%"+Math.round(100*a/b);$("aleDisi").textContent="%"+Math.round(100*ca/cb);
+}
+function ef(){
+ const svg=$("ef"),A=eksen(svg),j=S.oz,r=R[j],X=D.X,g=FN[S.fn].g;
+ const xs=X.map(x=>x[j]),x0=Math.min(...xs),x1=Math.max(...xs);
+ const ser=[{c:"var(--ale)",x:r.z,y:r.a,w:3},{c:"var(--pd)",x:r.z,y:r.p,w:2.5,d:"7 5"},{c:"var(--m)",x:r.m.xs,y:r.m.ys,w:2,d:"3 4"}];
+ if(g){const gx=[],gy=[];for(let i=0;i<=60;i++){const v=x0+(x1-x0)*i/60;gx.push(v);gy.push(g[j](v))}const m=X.reduce((s,x)=>s+g[j](x[j]),0)/X.length;ser.unshift({c:"var(--true)",x:gx,y:gy.map(v=>v-m),w:4})}
+ let lo=Infinity,hi=-Infinity;ser.forEach(s=>s.y.forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)}));const pad=(hi-lo)*.08||.1;lo-=pad;hi+=pad;
+ const px=v=>A.l+(v-x0)/(x1-x0)*(A.w-A.l-A.r),py=v=>A.h-A.b-(v-lo)/(hi-lo)*(A.h-A.t-A.b);
+ let h="";const tk=[lo+(hi-lo)*.1,(lo+hi)/2,hi-(hi-lo)*.1];
+ tk.forEach(t=>h+=`<line x1="${A.l}" x2="${A.w-A.r}" y1="${py(t)}" y2="${py(t)}" stroke="var(--line)"/><text x="${A.l-6}" y="${py(t)+4}" text-anchor="end">${fmt(t)}</text>`);
+ [0,0.5,1].forEach(t=>{if(t>=x0&&t<=x1)h+=`<text x="${px(t)}" y="${A.h-12}" text-anchor="middle">${fmt(t,1)}</text>`});
+ h+=`<text x="${A.w-A.r}" y="${A.h-A.b-6}" text-anchor="end">X${j+1}</text>`;
+ ser.forEach(s=>h+=`<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" ${s.d?`stroke-dasharray="${s.d}"`:""} stroke-linejoin="round" points="${s.x.map((v,i)=>px(v).toFixed(1)+","+py(s.y[i]).toFixed(1)).join(" ")}"/>`);
+ svg.innerHTML=h;
+ $("lgTrue").hidden=!g;
+ $("etkiBaslik").textContent=`X${j+1}'in etkisi`;
+ $("etkiNot").textContent=g?(j===0&&S.fn==="kare"?"Gerçek etki doğrusal. PD uçlarda veri dışına taşıyor.":j===1&&S.fn==="kare"?"Gerçek etki karesel.":j===0?"Gerçek etki 0,5'te bir basamak.":"Gerçek etki doğrusal."):"Etkileşim varken tek bir doğru ana etki yok (makale 5.1). ALE, X2 ile birlikte artan yerel eğimi biriktirip bükülen bir eğri verir (yaklaşık x²/2). PD ise X2’nin ortalamasıyla çarpılmış bir doğru verir. İkisi farklı soruları yanıtlar.";
+}
+function skor(){
+ const el=$("skor");
+ if(!R[0].err){el.innerHTML="";$("skorNot").textContent="X1 · X2 için tek bir doğru ana etki olmadığından skor hesaplanmıyor. Yukarıdaki eğrileri karşılaştırın.";return}
+ $("skorNot").textContent="Her çubuk, grafiğin gerçek etkiden ortalama uzaklığı (merkezlenmiş RMSE). Kısa çubuk daha iyi.";
+ const mx=Math.max(...R.flatMap(r=>Object.values(r.err)));
+ el.innerHTML=R.map((r,j)=>`<div class="grp"><h3>X${j+1}</h3>${["ALE","PD","M"].map(k=>`<div class="row"><span>${k}</span><div class="bar" style="--c:var(--${k.toLowerCase()});width:${Math.max(2,100*r.err[k]/mx)}%"></div><span class="v">${fmt(r.err[k],3)}</span></div>`).join("")}</div>`).join("");
+}
+let TUR=null;
+function ciz(){sc();if(TUR)turCiz(...TUR);else ef();skor()}
+
+function seg(id,obj,key){
+ const el=$(id);el.innerHTML=Object.entries(obj).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${S[key]===k}">${typeof v==="string"?v:v.ad}</button>`).join("");
+ el.onclick=e=>{const b=e.target.closest("button");if(!b)return;S[key]=b.dataset.k;[...el.children].forEach(c=>c.setAttribute("aria-pressed",c===b));$("turSonuc").textContent="";$("turKisa").textContent="";calistir()};
+}
+seg("fn",FN,"fn");seg("mdl",MD,"mdl");
+$("oz").innerHTML=["X1","X2"].map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}">${t}</button>`).join("");
+$("oz").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.oz=+b.dataset.i;TUR=null;[...$("oz").children].forEach(c=>c.setAttribute("aria-pressed",c===b));ef()};
+function rTahmin(){const s=S.sig*S.sig,v=1/12;return v/(v+s)}
+$("sig").oninput=e=>{S.sig=+e.target.value;$("rv").textContent=fmt(rTahmin())};
+$("sig").onchange=()=>{$("turSonuc").textContent="";$("turKisa").textContent="";calistir()};
+$("n").oninput=e=>{S.n=+e.target.value;$("nv").textContent=S.n};$("n").onchange=calistir;
+$("K").oninput=e=>{S.K=+e.target.value;$("kv").textContent=S.K};$("K").onchange=()=>{TUR=null;R=hesap(D.X,model);ciz()};
+$("xs").oninput=e=>{S.xs=+e.target.value;$("xsv").textContent=fmt(S.xs);sc()};
+$("yeni").onclick=()=>{S.seed++;calistir()};
+let turNo=0;
+function turCiz(C,g,j,t){
+ const svg=$("ef"),A=eksen(svg),G=FN[S.fn].g[j];
+ const gt=g.map(G),mg=gt.reduce((a,b)=>a+b)/gt.length,tr=gt.map(v=>v-mg);
+ let lo=-0.6,hi=0.6;[...C.ALE,...C.PD,tr].forEach(c=>c.forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)}));
+ const px=v=>A.l+(v-g[0])/(g[g.length-1]-g[0])*(A.w-A.l-A.r),py=v=>A.h-A.b-(v-lo)/(hi-lo)*(A.h-A.t-A.b);
+ const pl=(c,col,w,o)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}" points="${c.map((v,i)=>px(g[i]).toFixed(1)+","+py(v).toFixed(1)).join(" ")}"/>`;
+ let h="";[lo*0.8,0,hi*0.8].forEach(v=>h+=`<line x1="${A.l}" x2="${A.w-A.r}" y1="${py(v)}" y2="${py(v)}" stroke="var(--line)"/><text x="${A.l-6}" y="${py(v)+4}" text-anchor="end">${fmt(v)}</text>`);
+ h+=C.PD.map(c=>pl(c,"var(--pd)",1.5,.45)).join("")+C.ALE.map(c=>pl(c,"var(--ale)",1.5,.55)).join("")+pl(tr,"var(--true)",4,1);
+ h+=`<text x="${A.w-A.r}" y="${A.h-A.b-6}" text-anchor="end">X${j+1}</text>`;
+ svg.innerHTML=h;$("lgTrue").hidden=false;
+ $("etkiBaslik").textContent=`Turnuva: X${j+1} için ${t} veri setinin eğrileri`;
+ $("etkiNot").textContent="Her ince çizgi bir veri setinde eğitilen modelin grafiği. Mavi ALE eğrileri kalın siyah gerçeğin üstünde toplanıyor, turuncu PD eğrileri savruluyor (makalenin Şekil 7’si). Herhangi bir ayarı değiştirince normal görünüme döner.";
+}
+function cubuk(baslik,obj,mx,f){return`<div class="grp"><h3>${baslik}</h3>${["ALE","PD","M"].map(k=>`<div class="row"><span>${k}</span><div class="bar" style="--c:var(--${k.toLowerCase()});width:${Math.max(2,100*obj[k]/mx)}%"></div><span class="v">${f(obj[k])}</span></div>`).join("")}</div>`}
+$("tur").onclick=()=>{
+ if(!FN[S.fn].g){$("turSonuc").textContent="Turnuva yalnız gerçek ana etkisi tanımlı fonksiyonlarda çalışır.";$("turKisa").textContent="X1 · X2’de turnuva yok";return}
+ turNo++;const taban=100000*turNo+1000*S.seed,j=S.oz;
+ const b=$("tur");b.disabled=true;$("turSonuc").textContent="";$("ef").scrollIntoView({behavior:"smooth",block:"center"});
+ const g=Array.from({length:31},(_,i)=>0.05+0.9*i/30);
+ const E={ALE:[],PD:[],M:[]},kaz={ALE:0,PD:0,M:0},C={ALE:[],PD:[]};let t=0;
+ const adim=()=>{
+  for(let q=0;q<2&&t<50;q++,t++){const v=veri(taban+t),f=egit(v.X,v.y,v.r),r=hesap(v.X,f);
+   for(const jj of[0,1]){const e=r[jj].err;for(const k in E)E[k].push(e[k]);const w=Object.keys(e).reduce((a,c)=>e[c]<e[a]?c:a);kaz[w]++}
+   for(const k of["ALE","PD"]){const y=k==="ALE"?r[j].a:r[j].p,c=g.map(x=>interp(r[j].z,y,x)),m=c.reduce((a,b)=>a+b)/c.length;C[k].push(c.map(x=>x-m))}}
+  TUR=[C,g,j,t];turCiz(C,g,j,t);$("turKisa").textContent=`Turnuva sürüyor… ${t}/50`;
+  if(t<50)setTimeout(adim,0);else{
+   const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+   const M={ALE:med(E.ALE),PD:med(E.PD),M:med(E.M)};
+   $("turSonuc").innerHTML=`<h3 style="margin:18px 0 6px">Turnuva ${turNo}: 50 yeni veri seti × 2 öznitelik = 100 yarış</h3><div class="rows">${cubuk("Gerçeğe en yakın grafik (kaç yarışta)",kaz,100,v=>v)}${cubuk("Medyan hata (kısa daha iyi)",M,Math.max(...Object.values(M)),v=>fmt(v,3))}</div><p class="note">En kötü PD hatası ${fmt(Math.max(...E.PD),3)}, en kötü ALE hatası ${fmt(Math.max(...E.ALE),3)}. Her basışta yeni 50 veri seti çekilir; korelasyonu düşürüp tekrar deneyin.</p>`;
+   $("turKisa").textContent=`Turnuva ${turNo}: ALE ${kaz.ALE}/100 kez en yakın`;
+   b.disabled=false}
+ };setTimeout(adim,30);
+};
+let sonW=0;new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==sonW){sonW=w;if(R)ciz()}}).observe(document.body);
+$("rv").textContent=fmt(rTahmin());
+calistir();
+}
+</script>
+</body>
+</html>
