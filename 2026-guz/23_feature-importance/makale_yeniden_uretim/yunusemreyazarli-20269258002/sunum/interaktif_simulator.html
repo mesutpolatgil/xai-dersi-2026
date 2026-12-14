@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hooker, Mentch &amp; Zhou (2021) — Canlı Ekstrapolasyon Simülatörü</title>
+<style>
+  :root {
+    --navy: #14243b;
+    --navy-light: #1e3556;
+    --accent: #c0392b;
+    --blue: #2471a3;
+    --green: #1e8449;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --border: #d5dce4;
+    --text: #1c2833;
+    --muted: #566573;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 16px 28px;
+    border-bottom: 4px solid var(--accent);
+  }
+  header h1 { margin: 0 0 4px 0; font-size: 1.32rem; font-weight: 700; }
+  header p { margin: 0; font-size: 0.87rem; color: #cbd5e1; }
+  header a { color: #93c5fd; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+
+  main {
+    padding: 20px 28px 34px 28px;
+    max-width: 1380px;
+    margin: 0 auto;
+  }
+
+  .lab-grid {
+    display: grid;
+    grid-template-columns: 315px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .lab-grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .panel h2 {
+    margin: 0 0 10px 0;
+    font-size: 1.02rem;
+    color: var(--navy);
+    border-bottom: 1px solid #eef2f6;
+    padding-bottom: 6px;
+  }
+  .ctrl { margin-bottom: 13px; }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.87rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .ctrl label span.val { color: var(--accent); font-family: Consolas, monospace; }
+  .ctrl input[type="range"] { width: 100%; accent-color: var(--navy); }
+  .ctrl select {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 0.9rem;
+    background: #fff;
+  }
+  .btn-group { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+  .btn {
+    padding: 9px 12px;
+    border: 1px solid var(--navy);
+    background: var(--navy);
+    color: #fff;
+    border-radius: 5px;
+    font-size: 0.87rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .btn:hover { background: var(--navy-light); }
+  .btn.secondary { background: #fff; color: var(--navy); border-color: var(--border); }
+  .btn.secondary:hover { background: #eef2f6; }
+  .btn.secondary.active-mode { background: #ebf5fb; border-color: var(--blue); color: var(--blue); }
+
+  .viz-row {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 1120px) {
+    .viz-row { grid-template-columns: 1fr; }
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+  }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .kpi {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+  }
+  .kpi .k-lbl { font-size: 0.79rem; color: var(--muted); font-weight: 600; }
+  .kpi .k-val { font-size: 1.24rem; font-weight: 700; color: var(--navy); font-family: Consolas, monospace; margin-top: 3px; }
+  .kpi .k-sub { font-size: 0.76rem; color: var(--muted); }
+  .status-line { font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  .legend-inline { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.81rem; margin-top: 8px; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Hooker, Mentch &amp; Zhou (2021) — Canlı Ekstrapolasyon ve Özellik Önemi Simülatörü</h1>
+  <p>
+    Yunus Emre Yazarlı (20269258002) &bull; Açıklanabilir Yapay Zeka (Bölüm 23 PFI &amp; Bölüm 24 LOFO) &bull;
+    <em>Statistics and Computing</em> 31:82,
+    <a href="https://doi.org/10.1007/s11222-021-10057-z" target="_blank" rel="noopener">DOI: 10.1007/s11222-021-10057-z</a>
+  </p>
+</header>
+
+<main>
+  <div class="lab-grid">
+    <div class="panel">
+      <h2>Simülasyon Kontrolleri</h2>
+      <p style="font-size:0.83rem;color:var(--muted);margin-top:0;">
+        Gerçek formül: <code>y = 1.0·x₁ + β₂·x₂ + ε</code>.<br>
+        <code>β₂ = 0</code> iken <strong>x₂ tamamen etkisizdir</strong>. Tüm modeller ve skorlar tarayıcınızda gerçek zamanlı hesaplanır.
+      </p>
+
+      <div class="ctrl">
+        <label>Korelasyon (ρ) <span class="val" id="val-rho">0.90</span></label>
+        <input type="range" id="inp-rho" min="0" max="0.99" step="0.01" value="0.90">
+      </div>
+      <div class="ctrl">
+        <label>x₂ Gerçek Katsayısı (β₂) <span class="val" id="val-beta2">0.00</span></label>
+        <input type="range" id="inp-beta2" min="0" max="1.5" step="0.05" value="0.00">
+      </div>
+      <div class="ctrl">
+        <label>Eğitim Örneklem Boyutu (N) <span class="val" id="val-n">250</span></label>
+        <input type="range" id="inp-n" min="100" max="1000" step="50" value="250">
+      </div>
+      <div class="ctrl">
+        <label>Gürültü Düzeyi (σ) <span class="val" id="val-noise">0.05</span></label>
+        <input type="range" id="inp-noise" min="0.01" max="0.30" step="0.01" value="0.05">
+      </div>
+      <div class="ctrl">
+        <label>Model Seçimi</label>
+        <select id="inp-model">
+          <option value="rf" selected>Random Forest (60 ağaç, mtry=1)</option>
+          <option value="lm">Doğrusal Regresyon (OLS)</option>
+        </select>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn secondary active-mode" id="btn-mode-perm">1. x₂'yi Karıştır (Standart PFI Noktaları)</button>
+        <button class="btn secondary" id="btn-mode-cond">2. Koşullu Örnekle (x₂ | x₁)</button>
+        <button class="btn secondary" id="btn-mode-lofo">3. x₂'yi Çıkar ve Yeniden Eğit (LOFO Yüzeyi)</button>
+        <button class="btn secondary" id="btn-mode-none">4. Sadece Eğitim Verisini Göster</button>
+        <button class="btn" id="btn-regen" style="margin-top:4px;">Yeni Veri Üret ve Yeniden Eğit</button>
+      </div>
+      <div class="status-line" id="status-line">Hazır.</div>
+    </div>
+
+    <div>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="k-lbl">Model Test Başarısı (R²)</div>
+          <div class="k-val" id="kpi-r2">—</div>
+          <div class="k-sub" id="kpi-mse">Test MSE: —</div>
+        </div>
+        <div class="kpi">
+          <div class="k-lbl">Veri Dışına Taşan Nokta (Standart PFI)</div>
+          <div class="k-val" id="kpi-extrap-pfi" style="color:var(--accent);">—</div>
+          <div class="k-sub">Orijinal verinin %99 sınırını aşan</div>
+        </div>
+        <div class="kpi">
+          <div class="k-lbl">Veri Dışına Taşan Nokta (Koşullu PFI)</div>
+          <div class="k-val" id="kpi-extrap-cond" style="color:var(--blue);">—</div>
+          <div class="k-sub">Koşullu örneklemede aşım</div>
+        </div>
+      </div>
+
+      <div class="viz-row">
+        <div class="panel">
+          <h2 id="canvas-map-title">Tahmin Yüzeyi, Eğitim Verisi ve PFI Sorgu Noktaları</h2>
+          <canvas id="cv-surface" width="520" height="460"></canvas>
+          <div class="legend-inline">
+            <span><span class="dot" style="background:#111827;"></span>Eğitim Verisi</span>
+            <span><span class="dot" style="background:#dc2626;"></span>Standart PFI Sorgusu (x₂ karıştırılmış)</span>
+            <span><span class="dot" style="background:#2563eb;"></span>Koşullu Sorgu (x₂|x₁)</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Canlı Özellik Önemi (Test Hatası Artışı — ΔMSE)</h2>
+          <canvas id="cv-bars" width="460" height="460"></canvas>
+          <p style="font-size:0.81rem;color:var(--muted);margin:8px 0 0 0;">
+            Ayrı bir test örneği (N<sub>test</sub>=250) üzerinde 5 tekrar ortalaması.
+            <strong>Standart PFI</strong> (Bölüm 23) &bull;
+            <strong>Koşullu PFI</strong> (Bölüm 23.3) &bull;
+            <strong>LOFO</strong> (Bölüm 24).
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function() {
+  "use strict";
+
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randn(rng) {
+    let u = 0, v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function erf(x) {
+    const sign = x >= 0 ? 1 : -1;
+    const ax = Math.abs(x);
+    const t = 1.0 / (1.0 + 0.3275911 * ax);
+    const y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+    return sign * y;
+  }
+
+  function normCdf(z) {
+    return 0.5 * (1.0 + erf(z / Math.SQRT2));
+  }
+
+  function normInv(p) {
+    const pp = Math.min(Math.max(p, 1e-7), 1 - 1e-7);
+    const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239e0];
+    const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+    const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838e0, -2.549732539343734e0, 4.374664141464968e0, 2.938163982698783e0];
+    const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996e0, 3.754408661907416e0];
+    const pLow = 0.02425, pHigh = 1 - pLow;
+    let q, r;
+    if (pp < pLow) {
+      q = Math.sqrt(-2 * Math.log(pp));
+      return (((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) /
+             ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1);
+    } else if (pp <= pHigh) {
+      q = pp - 0.5; r = q * q;
+      return (((((a[0]*r + a[1])*r + a[2])*r + a[3])*r + a[4])*r + a[5]) * q /
+             (((((b[0]*r + b[1])*r + b[2])*r + b[3])*r + b[4])*r + 1);
+    } else {
+      q = Math.sqrt(-2 * Math.log(1 - pp));
+      return -(((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) /
+              ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1);
+    }
+  }
+
+  function generateData(n, rho, beta2, noiseSd, rng) {
+    const x1 = new Float64Array(n);
+    const x2 = new Float64Array(n);
+    const y = new Float64Array(n);
+    const s = Math.sqrt(Math.max(1 - rho * rho, 1e-12));
+    for (let i = 0; i < n; i++) {
+      const z1 = randn(rng);
+      const z2 = rho * z1 + s * randn(rng);
+      x1[i] = normCdf(z1);
+      x2[i] = normCdf(z2);
+      y[i] = 1.0 * x1[i] + beta2 * x2[i] + noiseSd * randn(rng);
+    }
+    return { x1, x2, y, n };
+  }
+
+  function fitLinear2D(x1, x2, y) {
+    const n = y.length;
+    let s1=0, s2=0, sy=0, s11=0, s22=0, s12=0, s1y=0, s2y=0;
+    for (let i = 0; i < n; i++) {
+      const a = x1[i], b = x2[i], c = y[i];
+      s1 += a; s2 += b; sy += c;
+      s11 += a*a; s22 += b*b; s12 += a*b;
+      s1y += a*c; s2y += b*c;
+    }
+    const A = [
+      [n, s1, s2, sy],
+      [s1, s11 + 1e-9, s12, s1y],
+      [s2, s12, s22 + 1e-9, s2y]
+    ];
+    for (let col = 0; col < 3; col++) {
+      let piv = col;
+      for (let r = col + 1; r < 3; r++) {
+        if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+      }
+      const tmp = A[col]; A[col] = A[piv]; A[piv] = tmp;
+      const div = A[col][col];
+      for (let k = col; k < 4; k++) A[col][k] /= div;
+      for (let r = 0; r < 3; r++) {
+        if (r === col) continue;
+        const f = A[r][col];
+        for (let k = col; k < 4; k++) A[r][k] -= f * A[col][k];
+      }
+    }
+    const b0 = A[0][3], b1 = A[1][3], b2 = A[2][3];
+    return {
+      predictOne: (a, b) => b0 + b1 * a + b2 * b,
+      predictArr: (ax1, ax2) => {
+        const out = new Float64Array(ax1.length);
+        for (let i = 0; i < ax1.length; i++) out[i] = b0 + b1 * ax1[i] + b2 * ax2[i];
+        return out;
+      }
+    };
+  }
+
+  function fitLinear1D(x, y) {
+    const n = y.length;
+    let sx=0, sy=0, sxx=0, sxy=0;
+    for (let i = 0; i < n; i++) {
+      sx += x[i]; sy += y[i]; sxx += x[i]*x[i]; sxy += x[i]*y[i];
+    }
+    const mx = sx / n, my = sy / n;
+    const denom = (sxx - n * mx * mx) + 1e-9;
+    const b1 = (sxy - n * mx * my) / denom;
+    const b0 = my - b1 * mx;
+    return {
+      predictArr: (ax) => {
+        const out = new Float64Array(ax.length);
+        for (let i = 0; i < ax.length; i++) out[i] = b0 + b1 * ax[i];
+        return out;
+      }
+    };
+  }
+
+  function buildTree(xs, y, indices, depth, minLeaf, maxDepth, rng, nFeat) {
+    const m = indices.length;
+    let sumY = 0;
+    for (let i = 0; i < m; i++) sumY += y[indices[i]];
+    const meanY = sumY / m;
+    if (depth >= maxDepth || m < 2 * minLeaf) {
+      return { leaf: true, val: meanY };
+    }
+    const feat = nFeat === 1 ? 0 : (rng() < 0.5 ? 0 : 1);
+    const col = xs[feat];
+
+    const vals = new Float64Array(m);
+    for (let i = 0; i < m; i++) vals[i] = col[indices[i]];
+    vals.sort();
+    if (vals[m - 1] - vals[0] < 1e-9) return { leaf: true, val: meanY };
+
+    const nCands = Math.min(12, m - 2 * minLeaf + 1);
+    let bestGain = 0, bestThresh = 0;
+    let parentVarSum = 0;
+    for (let i = 0; i < m; i++) { const d = y[indices[i]] - meanY; parentVarSum += d * d; }
+
+    for (let c = 1; c <= nCands; c++) {
+      const qIdx = Math.floor((c / (nCands + 1)) * m);
+      const thr = vals[qIdx];
+      let lCnt = 0, lSum = 0, rCnt = 0, rSum = 0;
+      for (let i = 0; i < m; i++) {
+        const idx = indices[i];
+        if (col[idx] <= thr) { lCnt++; lSum += y[idx]; }
+        else { rCnt++; rSum += y[idx]; }
+      }
+      if (lCnt < minLeaf || rCnt < minLeaf) continue;
+      const lMean = lSum / lCnt, rMean = rSum / rCnt;
+      let sse = 0;
+      for (let i = 0; i < m; i++) {
+        const idx = indices[i];
+        const d = col[idx] <= thr ? (y[idx] - lMean) : (y[idx] - rMean);
+        sse += d * d;
+      }
+      const gain = parentVarSum - sse;
+      if (gain > bestGain) { bestGain = gain; bestThresh = thr; }
+    }
+
+    if (bestGain <= 1e-12) return { leaf: true, val: meanY };
+
+    const leftIdx = [], rightIdx = [];
+    for (let i = 0; i < m; i++) {
+      const idx = indices[i];
+      if (col[idx] <= bestThresh) leftIdx.push(idx);
+      else rightIdx.push(idx);
+    }
+    return {
+      leaf: false, feat, thr: bestThresh,
+      left: buildTree(xs, y, leftIdx, depth + 1, minLeaf, maxDepth, rng, nFeat),
+      right: buildTree(xs, y, rightIdx, depth + 1, minLeaf, maxDepth, rng, nFeat)
+    };
+  }
+
+  function predTree(node, a, b) {
+    let cur = node;
+    while (!cur.leaf) {
+      const v = cur.feat === 0 ? a : b;
+      cur = v <= cur.thr ? cur.left : cur.right;
+    }
+    return cur.val;
+  }
+
+  function fitRF(xs, y, nTrees, minLeaf, maxDepth, rng) {
+    const n = y.length;
+    const nFeat = xs.length;
+    const trees = [];
+    for (let t = 0; t < nTrees; t++) {
+      const boot = new Array(n);
+      for (let i = 0; i < n; i++) boot[i] = Math.floor(rng() * n);
+      trees.push(buildTree(xs, y, boot, 0, minLeaf, maxDepth, rng, nFeat));
+    }
+    return {
+      predictOne: (a, b) => {
+        let s = 0;
+        for (let t = 0; t < nTrees; t++) s += predTree(trees[t], a, b);
+        return s / nTrees;
+      },
+      predictArr: (ax1, ax2) => {
+        const out = new Float64Array(ax1.length);
+        for (let i = 0; i < ax1.length; i++) {
+          let s = 0;
+          const a = ax1[i], b = ax2 ? ax2[i] : 0;
+          for (let t = 0; t < nTrees; t++) s += predTree(trees[t], a, b);
+          out[i] = s / nTrees;
+        }
+        return out;
+      }
+    };
+  }
+
+  function mse(yTrue, yPred) {
+    let s = 0;
+    for (let i = 0; i < yTrue.length; i++) { const d = yTrue[i] - yPred[i]; s += d * d; }
+    return s / yTrue.length;
+  }
+
+  function r2Score(yTrue, yPred) {
+    let mean = 0;
+    for (let i = 0; i < yTrue.length; i++) mean += yTrue[i];
+    mean /= yTrue.length;
+    let ssRes = 0, ssTot = 0;
+    for (let i = 0; i < yTrue.length; i++) {
+      const dr = yTrue[i] - yPred[i], dt = yTrue[i] - mean;
+      ssRes += dr * dr; ssTot += dt * dt;
+    }
+    return 1 - ssRes / (ssTot + 1e-12);
+  }
+
+  function permuteCopy(arr, rng) {
+    const out = new Float64Array(arr);
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  function condSampleGiven(otherArr, rho, rng) {
+    const n = otherArr.length;
+    const out = new Float64Array(n);
+    const sd = Math.sqrt(Math.max(1 - rho * rho, 1e-12));
+    for (let i = 0; i < n; i++) {
+      const zo = normInv(otherArr[i]);
+      out[i] = normCdf(rho * zo + sd * randn(rng));
+    }
+    return out;
+  }
+
+  function nnDistances(trX1, trX2, qX1, qX2) {
+    const nTr = trX1.length, nQ = qX1.length;
+    const dists = new Float64Array(nQ);
+    for (let i = 0; i < nQ; i++) {
+      const a = qX1[i], b = qX2[i];
+      let best = 1e9;
+      for (let j = 0; j < nTr; j++) {
+        const d1 = a - trX1[j], d2 = b - trX2[j];
+        const d2s = d1 * d1 + d2 * d2;
+        if (d2s < best) best = d2s;
+      }
+      dists[i] = Math.sqrt(best);
+    }
+    return dists;
+  }
+
+  function percentile(arr, p) {
+    const cp = Float64Array.from(arr).sort();
+    const idx = Math.min(cp.length - 1, Math.floor((p / 100) * cp.length));
+    return cp[idx];
+  }
+
+  let simSeed = 2021;
+  let queryMode = "perm";
+  let lastState = null;
+
+  function heatColor(t) {
+    const u = Math.min(Math.max(t, 0), 1);
+    const stops = [
+      [255, 255, 204], [254, 217, 118], [253, 141, 60], [227, 26, 28], [128, 0, 38]
+    ];
+    const scaled = u * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(scaled));
+    const f = scaled - i;
+    const r = Math.round(stops[i][0] + f * (stops[i+1][0] - stops[i][0]));
+    const g = Math.round(stops[i][1] + f * (stops[i+1][1] - stops[i][1]));
+    const b = Math.round(stops[i][2] + f * (stops[i+1][2] - stops[i][2]));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function drawSurface(state) {
+    const cv = document.getElementById("cv-surface");
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    const padL = 48, padR = 22, padT = 20, padB = 42;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+
+    const titleMap = {
+      perm: "Tahmin Yüzeyi, Eğitim Verisi ve PFI Sorgu Noktaları",
+      cond: "Tahmin Yüzeyi, Eğitim Verisi ve Koşullu Sorgu Noktaları (x₂|x₁)",
+      lofo: "LOFO: Yalnız x₁ ile Yeniden Eğitilmiş Model (Dikey Konturlar)",
+      none: "Tahmin Yüzeyi ve Eğitim Verisi"
+    };
+    document.getElementById("canvas-map-title").textContent = titleMap[queryMode] || titleMap.perm;
+
+    ctx.clearRect(0, 0, W, H);
+    const G = state.gridSize;
+    const cellW = plotW / G, cellH = plotH / G;
+    const activeGrid = (queryMode === "lofo") ? state.gridDropVals : state.gridVals;
+
+    let minV = 1e9, maxV = -1e9;
+    for (let i = 0; i < activeGrid.length; i++) {
+      if (activeGrid[i] < minV) minV = activeGrid[i];
+      if (activeGrid[i] > maxV) maxV = activeGrid[i];
+    }
+    const span = Math.max(maxV - minV, 1e-6);
+
+    for (let iy = 0; iy < G; iy++) {
+      for (let ix = 0; ix < G; ix++) {
+        const v = activeGrid[iy * G + ix];
+        ctx.fillStyle = heatColor((v - minV) / span);
+        const px = padL + ix * cellW;
+        const py = padT + (G - 1 - iy) * cellH;
+        ctx.fillRect(px, py, cellW + 0.6, cellH + 0.6);
+      }
+    }
+
+    const levels = 8;
+    ctx.strokeStyle = "rgba(20, 36, 59, 0.35)";
+    ctx.lineWidth = 1;
+    for (let iy = 0; iy < G - 1; iy++) {
+      for (let ix = 0; ix < G - 1; ix++) {
+        const v00 = Math.floor(((activeGrid[iy * G + ix] - minV) / span) * levels);
+        const v10 = Math.floor(((activeGrid[iy * G + ix + 1] - minV) / span) * levels);
+        const v01 = Math.floor(((activeGrid[(iy + 1) * G + ix] - minV) / span) * levels);
+        const px = padL + (ix + 1) * cellW;
+        const py = padT + (G - 1 - iy) * cellH;
+        if (v00 !== v10) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py + cellH); ctx.stroke(); }
+        if (v00 !== v01) { ctx.beginPath(); ctx.moveTo(px - cellW, py); ctx.lineTo(px, py); ctx.stroke(); }
+      }
+    }
+
+    const toX = v => padL + v * plotW;
+    const toY = v => padT + (1 - v) * plotH;
+
+    if (queryMode === "perm") {
+      ctx.fillStyle = "rgba(220, 38, 38, 0.68)";
+      for (let i = 0; i < state.test.n; i++) {
+        const x = toX(state.test.x1[i]), y = toY(state.permX2[i]);
+        ctx.fillRect(x - 2.3, y - 2.3, 4.6, 4.6);
+      }
+    } else if (queryMode === "cond") {
+      ctx.fillStyle = "rgba(37, 99, 235, 0.75)";
+      for (let i = 0; i < state.test.n; i++) {
+        const x = toX(state.test.x1[i]), y = toY(state.condX2[i]);
+        ctx.beginPath(); ctx.arc(x, y, 2.7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = "rgba(17, 24, 39, 0.85)";
+    for (let i = 0; i < state.train.n; i++) {
+      ctx.beginPath();
+      ctx.arc(toX(state.train.x1[i]), toY(state.train.x2[i]), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = "#1c2833";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(padL, padT, plotW, plotH);
+    ctx.fillStyle = "#1c2833";
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    for (let t = 0; t <= 5; t++) {
+      const val = (t * 0.2).toFixed(1);
+      const x = padL + (t / 5) * plotW;
+      ctx.fillText(val, x, padT + plotH + 17);
+      const y = padT + (1 - t / 5) * plotH;
+      ctx.textAlign = "right";
+      ctx.fillText(val, padL - 7, y + 4);
+      ctx.textAlign = "center";
+    }
+    ctx.font = "bold 12.5px Segoe UI, sans-serif";
+    ctx.fillText("x₁ (Gerçek Sinyal, β₁ = 1.0)", padL + plotW / 2, H - 6);
+    ctx.save();
+    ctx.translate(14, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(`x₂ (β₂ = ${state.beta2.toFixed(2)})`, 0, 0);
+    ctx.restore();
+  }
+
+  function drawBars(state) {
+    const cv = document.getElementById("cv-bars");
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    const padL = 56, padR = 20, padT = 40, padB = 56;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    ctx.clearRect(0, 0, W, H);
+
+    const groups = [
+      { label: "x₁ (Gerçek Sinyal)", vals: [state.vi.x1_pi, state.vi.x1_c, state.vi.x1_d] },
+      { label: `x₂ (β₂ = ${state.beta2.toFixed(2)})`, vals: [state.vi.x2_pi, state.vi.x2_c, state.vi.x2_d] }
+    ];
+    const colors = ["#c0392b", "#2471a3", "#1e8449"];
+    const names = ["Standart PFI", "Koşullu PFI", "LOFO (Yeniden Eğitim)"];
+
+    let maxVal = 0.02, minVal = 0;
+    groups.forEach(g => g.vals.forEach(v => {
+      if (v > maxVal) maxVal = v;
+      if (v < minVal) minVal = v;
+    }));
+    maxVal *= 1.18;
+    if (minVal < 0) minVal *= 1.25;
+    const span = maxVal - minVal;
+    const yZero = padT + (maxVal / span) * plotH;
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillStyle = "#566573";
+    ctx.textAlign = "right";
+    for (let k = 0; k <= 5; k++) {
+      const val = minVal + (k / 5) * span;
+      const y = padT + ((maxVal - val) / span) * plotH;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillText(val.toFixed(3), padL - 6, y + 4);
+    }
+
+    ctx.strokeStyle = "#1c2833";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(padL, yZero); ctx.lineTo(padL + plotW, yZero); ctx.stroke();
+
+    const groupW = plotW / 2;
+    const barW = Math.min(46, groupW / 4.2);
+    groups.forEach((g, gi) => {
+      const gxCenter = padL + gi * groupW + groupW / 2;
+      g.vals.forEach((v, bi) => {
+        const bx = gxCenter + (bi - 1) * (barW + 8) - barW / 2;
+        const yVal = padT + ((maxVal - v) / span) * plotH;
+        const top = Math.min(yVal, yZero);
+        const h = Math.abs(yVal - yZero);
+        ctx.fillStyle = colors[bi];
+        ctx.fillRect(bx, top, barW, Math.max(h, 1.5));
+
+        ctx.fillStyle = "#1c2833";
+        ctx.font = "bold 10.5px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(v.toFixed(4), bx + barW / 2, v >= 0 ? top - 5 : top + h + 13);
+      });
+      ctx.fillStyle = "#14243b";
+      ctx.font = "bold 12.5px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(g.label, gxCenter, H - 16);
+    });
+
+    let lx = padL - 6;
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    const offsets = [110, 108, 160];
+    names.forEach((nm, i) => {
+      ctx.fillStyle = colors[i];
+      ctx.fillRect(lx, 10, 12, 12);
+      ctx.fillStyle = "#1c2833";
+      ctx.fillText(nm, lx + 16, 20);
+      lx += offsets[i];
+    });
+  }
+
+  function runSimulation() {
+    const tStart = performance.now();
+    const rho = parseFloat(document.getElementById("inp-rho").value);
+    const beta2 = parseFloat(document.getElementById("inp-beta2").value);
+    const n = parseInt(document.getElementById("inp-n").value, 10);
+    const noiseSd = parseFloat(document.getElementById("inp-noise").value);
+    const modelType = document.getElementById("inp-model").value;
+
+    document.getElementById("val-rho").textContent = rho.toFixed(2);
+    document.getElementById("val-beta2").textContent = beta2.toFixed(2);
+    document.getElementById("val-n").textContent = String(n);
+    document.getElementById("val-noise").textContent = noiseSd.toFixed(2);
+
+    const rng = makeRng(simSeed);
+    const train = generateData(n, rho, beta2, noiseSd, rng);
+    const test = generateData(250, rho, beta2, noiseSd, rng);
+
+    let fullModel, dropX1Model, dropX2Model;
+    if (modelType === "rf") {
+      fullModel = fitRF([train.x1, train.x2], train.y, 60, 5, 8, rng);
+      dropX1Model = fitRF([train.x2], train.y, 60, 5, 8, rng);
+      dropX2Model = fitRF([train.x1], train.y, 60, 5, 8, rng);
+    } else {
+      fullModel = fitLinear2D(train.x1, train.x2, train.y);
+      dropX1Model = fitLinear1D(train.x2, train.y);
+      dropX2Model = fitLinear1D(train.x1, train.y);
+    }
+
+    const basePred = fullModel.predictArr(test.x1, test.x2);
+    const baseMse = mse(test.y, basePred);
+    const testR2 = r2Score(test.y, basePred);
+
+    const nRep = 5;
+    let x1Pi = 0, x2Pi = 0, x1C = 0, x2C = 0;
+    let permX2Sample = null, condX2Sample = null;
+    for (let r = 0; r < nRep; r++) {
+      const px1 = permuteCopy(test.x1, rng);
+      const px2 = permuteCopy(test.x2, rng);
+      const cx1 = condSampleGiven(test.x2, rho, rng);
+      const cx2 = condSampleGiven(test.x1, rho, rng);
+      if (r === 0) { permX2Sample = px2; condX2Sample = cx2; }
+      x1Pi += mse(test.y, fullModel.predictArr(px1, test.x2)) - baseMse;
+      x2Pi += mse(test.y, fullModel.predictArr(test.x1, px2)) - baseMse;
+      x1C += mse(test.y, fullModel.predictArr(cx1, test.x2)) - baseMse;
+      x2C += mse(test.y, fullModel.predictArr(test.x1, cx2)) - baseMse;
+    }
+    x1Pi /= nRep; x2Pi /= nRep; x1C /= nRep; x2C /= nRep;
+
+    const x1D = mse(test.y, dropX1Model.predictArr(test.x2)) - baseMse;
+    const x2D = mse(test.y, dropX2Model.predictArr(test.x1)) - baseMse;
+
+    const origD = nnDistances(train.x1, train.x2, test.x1, test.x2);
+    const p99 = percentile(origD, 99);
+    const permD = nnDistances(train.x1, train.x2, test.x1, permX2Sample);
+    const condD = nnDistances(train.x1, train.x2, test.x1, condX2Sample);
+    let pfiOver = 0, condOver = 0;
+    for (let i = 0; i < test.n; i++) {
+      if (permD[i] > p99) pfiOver++;
+      if (condD[i] > p99) condOver++;
+    }
+    const pfiPct = (pfiOver / test.n) * 100;
+    const condPct = (condOver / test.n) * 100;
+
+    const G = 35;
+    const gridVals = new Float64Array(G * G);
+    const gX1 = new Float64Array(G * G);
+    const gX2 = new Float64Array(G * G);
+    for (let iy = 0; iy < G; iy++) {
+      const yv = (iy + 0.5) / G;
+      for (let ix = 0; ix < G; ix++) {
+        const xv = (ix + 0.5) / G;
+        const idx = iy * G + ix;
+        gX1[idx] = xv;
+        gX2[idx] = yv;
+        gridVals[idx] = fullModel.predictOne(xv, yv);
+      }
+    }
+    const gridDropVals = dropX2Model.predictArr(gX1, gX2);
+
+    lastState = {
+      rho, beta2, n, noiseSd, modelType,
+      train, test, permX2: permX2Sample, condX2: condX2Sample,
+      gridSize: G, gridVals, gridDropVals,
+      vi: { x1_pi: x1Pi, x1_c: x1C, x1_d: x1D, x2_pi: x2Pi, x2_c: x2C, x2_d: x2D }
+    };
+
+    document.getElementById("kpi-r2").textContent = testR2.toFixed(3);
+    document.getElementById("kpi-mse").textContent = `Test MSE: ${baseMse.toFixed(4)}`;
+    document.getElementById("kpi-extrap-pfi").textContent = `%${pfiPct.toFixed(1)}`;
+    document.getElementById("kpi-extrap-cond").textContent = `%${condPct.toFixed(1)}`;
+
+    drawSurface(lastState);
+    drawBars(lastState);
+
+    const elapsed = (performance.now() - tStart).toFixed(0);
+    document.getElementById("status-line").textContent =
+      `Hesaplama: ${elapsed} ms | Tohum: ${simSeed} | Model: ${modelType === "rf" ? "Random Forest" : "Doğrusal Regresyon"}`;
+  }
+
+  ["inp-rho", "inp-beta2", "inp-n", "inp-noise", "inp-model"].forEach(id => {
+    document.getElementById(id).addEventListener("input", runSimulation);
+  });
+
+  document.getElementById("btn-regen").addEventListener("click", () => {
+    simSeed += 17;
+    runSimulation();
+  });
+
+  function setMode(mode, btnId) {
+    queryMode = mode;
+    ["btn-mode-perm", "btn-mode-cond", "btn-mode-lofo", "btn-mode-none"].forEach(id => {
+      document.getElementById(id).classList.remove("active-mode");
+    });
+    document.getElementById(btnId).classList.add("active-mode");
+    if (lastState) drawSurface(lastState);
+  }
+
+  document.getElementById("btn-mode-perm").addEventListener("click", () => setMode("perm", "btn-mode-perm"));
+  document.getElementById("btn-mode-cond").addEventListener("click", () => setMode("cond", "btn-mode-cond"));
+  document.getElementById("btn-mode-lofo").addEventListener("click", () => setMode("lofo", "btn-mode-lofo"));
+  document.getElementById("btn-mode-none").addEventListener("click", () => setMode("none", "btn-mode-none"));
+
+  runSimulation();
+})();
+</script>
+</body>
+</html>
