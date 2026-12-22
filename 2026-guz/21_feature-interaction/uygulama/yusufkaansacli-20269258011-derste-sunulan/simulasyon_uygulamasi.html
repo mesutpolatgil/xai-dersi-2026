@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XAI İnteraktif Simülasyon — REPID &amp; TreeHFD (Sade Sürüm)</title>
+<style>
+  :root {
+    --bg: #071224;
+    --bg2: #0c1d38;
+    --panel: rgba(15, 31, 56, 0.86);
+    --panel-solid: #102240;
+    --border: rgba(148, 163, 184, 0.22);
+    --border-hi: rgba(45, 212, 191, 0.50);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --teal: #2dd4bf;
+    --teal-dim: rgba(45, 212, 191, 0.16);
+    --orange: #fb923c;
+    --orange-dim: rgba(251, 146, 60, 0.18);
+    --gold: #facc15;
+    --crimson: #f43f5e;
+    --crimson-dim: rgba(244, 63, 94, 0.18);
+    --green: #34d399;
+    --green-dim: rgba(52, 211, 153, 0.16);
+    --indigo: #818cf8;
+    --indigo-dim: rgba(129, 140, 248, 0.18);
+    --canvas-bg: #081529;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    --fs-base: 14px;
+  }
+  body.light-theme {
+    --bg: #eef3f8;
+    --bg2: #f8fafc;
+    --panel: rgba(255, 255, 255, 0.94);
+    --panel-solid: #ffffff;
+    --border: rgba(15, 23, 42, 0.13);
+    --border-hi: rgba(15, 118, 110, 0.45);
+    --text: #0f172a;
+    --muted: #475569;
+    --teal: #0f766e;
+    --teal-dim: rgba(15, 118, 110, 0.12);
+    --orange: #c2410c;
+    --orange-dim: rgba(194, 65, 12, 0.12);
+    --gold: #b45309;
+    --crimson: #e11d48;
+    --crimson-dim: rgba(225, 29, 72, 0.12);
+    --green: #059669;
+    --green-dim: rgba(5, 150, 105, 0.12);
+    --indigo: #4f46e5;
+    --indigo-dim: rgba(79, 70, 229, 0.12);
+    --canvas-bg: #f1f5f9;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+  body.present-mode {
+    --fs-base: 17.5px;
+  }
+  html { overflow-y: scroll; } /* kaydırma çubuğu açılıp kapanınca genişlik değişip titremesin */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: var(--fs-base);
+    background: radial-gradient(circle at 12% 8%, rgba(45, 212, 191, 0.09), transparent 36%),
+                radial-gradient(circle at 88% 12%, rgba(251, 146, 60, 0.09), transparent 36%),
+                linear-gradient(160deg, var(--bg), var(--bg2));
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background 0.3s, color 0.3s;
+  }
+  code, .mono { font-family: 'Cascadia Code', Consolas, monospace; }
+
+  /* Welcome Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(4, 10, 22, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal-box {
+    max-width: 640px; width: 100%;
+    background: var(--panel-solid);
+    border: 1.5px solid var(--border-hi);
+    border-radius: 20px; padding: 28px 30px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  }
+  .modal-kicker {
+    display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em;
+    text-transform: uppercase; color: var(--teal); background: var(--teal-dim);
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+  }
+  .modal-box h2 { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+  .modal-sub { font-size: 14px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+  .welcome-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+  .welcome-list li {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: var(--canvas-bg); border: 1px solid var(--border);
+    padding: 12px 14px; border-radius: 12px; line-height: 1.45; font-size: 14.5px;
+  }
+  .w-num {
+    flex-shrink: 0; width: 28px; height: 28px; border-radius: 9px;
+    display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    background: var(--teal); color: #051020;
+  }
+  .w-num.n2 { background: var(--orange); }
+  .w-num.n3 { background: var(--indigo); color: #fff; }
+  .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 40;
+    backdrop-filter: blur(14px);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 22px 0;
+  }
+  .header-inner { max-width: 1360px; margin: 0 auto; }
+  .top-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding-bottom: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo-orb {
+    width: 36px; height: 36px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--teal), var(--orange));
+    display: grid; place-items: center; font-weight: 800; color: #051020; font-size: 13px;
+  }
+  .brand h1 { font-size: 17px; font-weight: 800; }
+  .brand p { font-size: 12px; color: var(--muted); }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hdr-btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-solid);
+    color: var(--text); padding: 6px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
+    transition: all 0.2s;
+  }
+  .hdr-btn:hover { border-color: var(--teal); transform: translateY(-1px); }
+  .hdr-btn.active-mode { background: var(--teal); color: #051020; border-color: var(--teal); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; overflow-x: auto; }
+  .tab-btn {
+    cursor: pointer; border: none; background: transparent; color: var(--muted);
+    padding: 10px 16px; font-size: 13.5px; font-weight: 700; border-bottom: 3px solid transparent;
+    border-radius: 10px 10px 0 0; display: flex; align-items: center; gap: 8px;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(148,163,184,0.08); }
+  .tab-btn.active { color: var(--teal); border-bottom-color: var(--teal); background: var(--teal-dim); }
+  .tab-btn.active.t2 { color: var(--orange); border-bottom-color: var(--orange); background: var(--orange-dim); }
+  .tab-btn.active.t3 { color: var(--indigo); border-bottom-color: var(--indigo); background: var(--indigo-dim); }
+  .tab-num {
+    width: 22px; height: 22px; border-radius: 7px; font-size: 11px; font-weight: 800;
+    display: grid; place-items: center; background: rgba(148,163,184,0.2); color: var(--text);
+  }
+  .tab-btn.active .tab-num { background: var(--teal); color: #051020; }
+  .tab-btn.active.t2 .tab-num { background: var(--orange); color: #051020; }
+  .tab-btn.active.t3 .tab-num { background: var(--indigo); color: #fff; }
+
+  /* Main */
+  main { max-width: 1360px; margin: 0 auto; padding: 14px 22px 34px; }
+  .module { display: none; animation: fadeIn 0.28s ease; }
+  .module.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Module Learn Banner + Guided Steps */
+  .learn-banner {
+    background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--teal);
+    border-radius: 14px; padding: 12px 16px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .learn-banner.orange { border-left-color: var(--orange); }
+  .learn-banner.indigo { border-left-color: var(--indigo); }
+  .learn-text { flex: 1; min-width: 280px; line-height: 1.45; }
+  .learn-kicker {
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--teal); margin-bottom: 2px;
+  }
+  .learn-banner.orange .learn-kicker { color: var(--orange); }
+  .learn-banner.indigo .learn-kicker { color: var(--indigo); }
+
+  .steps-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-bottom: 12px; padding: 9px 14px; border-radius: 12px;
+    background: var(--canvas-bg); border: 1px solid var(--border);
+    font-size: 0.92em;
+  }
+  .step-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+    border-radius: 8px; border: 1px solid var(--border); color: var(--muted);
+    transition: all 0.25s;
+  }
+  .step-pill.active {
+    color: var(--text); border-color: var(--teal); background: var(--teal-dim); font-weight: 700;
+  }
+  .step-pill.done { color: var(--green); border-color: rgba(52,211,153,0.4); }
+  .step-arrow { color: var(--muted); font-weight: 700; }
+
+  /* Toolbar & Buttons */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+  }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    cursor: pointer; border: 1.5px solid var(--border); background: var(--panel-solid);
+    color: var(--text); padding: 8px 13px; border-radius: 10px; font-size: 0.92em; font-weight: 700;
+    transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; position: relative;
+  }
+  .btn:hover { border-color: var(--teal); transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(135deg, var(--teal), #0ea5e9); color: #051020; border: none; }
+  .btn-orange { background: linear-gradient(135deg, var(--orange), #f59e0b); color: #051020; border: none; }
+  .btn-danger { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; border: none; }
+  .btn-demo.running {
+    background: linear-gradient(135deg, var(--gold), var(--orange)); color: #051020; border: none;
+    animation: pulseRing 1.4s infinite;
+  }
+  .next-hint {
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.45), 0 0 18px rgba(45, 212, 191, 0.55) !important;
+    animation: pulseRing 1.6s infinite;
+  }
+  @keyframes pulseRing {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 0 12px rgba(250, 204, 21, 0.4); }
+    50% { box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.85), 0 0 24px rgba(250, 204, 21, 0.75); }
+  }
+
+  /* Help "?" Popover Tooltip */
+  .help-q {
+    display: inline-grid; place-items: center; width: 19px; height: 19px;
+    border-radius: 50%; border: 1.5px solid var(--teal); color: var(--teal);
+    background: var(--teal-dim); font-size: 11px; font-weight: 800; cursor: pointer;
+    vertical-align: middle; margin-left: 4px; position: relative;
+  }
+  .help-q:hover, .help-q:focus { background: var(--teal); color: #051020; outline: none; }
+  .help-tip {
+    display: none; position: fixed; z-index: 90; max-width: 300px;
+    background: #0b1b33; color: #f8fafc; border: 1.5px solid var(--teal);
+    padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5); pointer-events: none;
+  }
+  .help-tip.show { display: block; }
+
+  /* Verdict Banner (Big & Clear!) */
+  .verdict-box {
+    border-radius: 13px; padding: 12px 16px; margin: 10px 0;
+    font-size: 1.08em; font-weight: 800; text-align: center;
+    border: 1.5px solid var(--border); background: var(--canvas-bg);
+    transition: all 0.25s; line-height: 1.35;
+  }
+  .verdict-box.bad { border-color: var(--crimson); background: var(--crimson-dim); color: var(--text); }
+  .verdict-box.good { border-color: var(--green); background: var(--green-dim); color: var(--text); }
+  .verdict-box.warn { border-color: var(--orange); background: var(--orange-dim); color: var(--text); }
+  body.present-mode .verdict-box { font-size: 1.25em; padding: 14px 18px; }
+
+  /* Demo Subtitle Banner */
+  .demo-caption {
+    display: none; margin-bottom: 12px; padding: 11px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(250,204,21,0.18), rgba(251,146,60,0.16));
+    border: 1.5px solid var(--gold); font-weight: 700; font-size: 1.05em;
+    align-items: center; gap: 10px;
+  }
+  .demo-caption.show { display: flex; }
+  .cap-badge {
+    background: var(--gold); color: #051020; padding: 3px 9px; border-radius: 7px;
+    font-size: 0.82em; font-weight: 800; flex-shrink: 0;
+  }
+
+  /* Grid & Cards */
+  .grid-m1 { display: grid; grid-template-columns: 1.38fr 1fr; gap: 14px; }
+  .grid-m3-top { display: grid; grid-template-columns: 1fr 1.22fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 960px) { .grid-m1, .grid-m3-top { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 14px 16px; box-shadow: var(--shadow); position: relative;
+  }
+  .card-title {
+    font-size: 1em; font-weight: 800; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .card-sub { font-size: 0.82em; color: var(--muted); font-weight: 600; }
+
+  canvas {
+    width: 100%; display: block; border-radius: 12px;
+    background: var(--canvas-bg);
+    outline: 1px solid var(--border); outline-offset: -1px;
+  }
+
+  /* Sliders */
+  .slider-row { margin-bottom: 10px; }
+  .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.90em; margin-bottom: 4px; }
+  .slider-val {
+    font-family: 'Cascadia Code', Consolas, monospace; font-weight: 800;
+    color: var(--teal); background: var(--teal-dim); padding: 2px 8px; border-radius: 6px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; height: 6px; }
+  .slider-orange input[type="range"] { accent-color: var(--orange); }
+  .slider-orange .slider-val { color: var(--orange); background: var(--orange-dim); }
+
+  /* Orchestra instrument mute chips (Module 2) */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .chip {
+    cursor: pointer; user-select: none; padding: 8px 13px; border-radius: 10px;
+    font-size: 0.90em; font-weight: 700; border: 1.5px solid var(--border);
+    background: var(--panel-solid); color: var(--muted); transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .chip.on { color: var(--text); border-color: var(--teal); background: var(--teal-dim); }
+  .chip.on.c-gold { border-color: var(--gold); background: rgba(250, 204, 21, 0.16); }
+  .chip.on.c-indigo { border-color: var(--indigo); background: var(--indigo-dim); }
+  .chip.on.c-orange { border-color: var(--orange); background: var(--orange-dim); }
+  .chip-state {
+    font-size: 0.78em; padding: 2px 6px; border-radius: 5px;
+    background: rgba(148,163,184,0.22);
+  }
+  .chip.on .chip-state { background: var(--green); color: #051020; }
+
+  /* Live Story Band */
+  .live-story {
+    margin-top: 12px; padding: 13px 16px; border-radius: 14px;
+    background: var(--panel); border: 1.5px solid var(--border-hi);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .story-tag {
+    flex-shrink: 0; font-size: 0.80em; font-weight: 800; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 8px; background: var(--teal); color: #051020;
+  }
+  .story-tag.orange { background: var(--orange); }
+  .story-tag.indigo { background: var(--indigo); color: #fff; }
+  .story-text { flex: 1; font-size: 1em; line-height: 1.45; }
+
+  /* Compact 2-box stat strip */
+  .stat-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .stat-mini {
+    background: var(--canvas-bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 12px; text-align: center;
+  }
+  .stat-mini .mlbl { font-size: 0.80em; color: var(--muted); }
+  .stat-mini .mval { font-size: 1.30em; font-weight: 800; font-family: 'Cascadia Code', Consolas, monospace; margin-top: 2px; }
+
+  select.fn-select {
+    background: var(--panel-solid); color: var(--text); border: 1.5px solid var(--border);
+    padding: 8px 11px; border-radius: 10px; font-size: 0.90em; font-weight: 700; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- Shared floating tooltip for "?" buttons -->
+<div class="help-tip" id="helpTip" role="tooltip"></div>
+
+<!-- ========================================================================
+     AÇILIŞ KUTUSU: "BU UYGULAMA NE ANLATIYOR?" (30 saniyede okunur)
+     ======================================================================== -->
+<div class="modal-backdrop" id="welcomeModal">
+  <div class="modal-box">
+    <span class="modal-kicker">30 Saniyede Hızlı Başlangıç</span>
+    <h2>Bu uygulama ne anlatıyor?</h2>
+    <p class="modal-sub">Karmaşık yapay zeka modellerini açıp bakarken karşımıza çıkan 3 temel fikri formülsüz ve canlı olarak deneyeceksiniz:</p>
+    <ul class="welcome-list">
+      <li>
+        <span class="w-num">1</span>
+        <div><strong>Modül 1 (Bölüm 21 — REPID):</strong> Popüler <strong>H</strong> puanı bazen etkileşim yokken bile alarm verir (<strong>H yanılıyor!</strong>). Paydasız <strong>H*</strong> nasıl doğruyu söyler, canlı görün.</div>
+      </li>
+      <li>
+        <span class="w-num n2">2</span>
+        <div><strong>Modül 2 (Bölüm 22 — Orkestra):</strong> Kara kutu bir modeli, orkestrayı enstrümanlarına ayırır gibi 4 temiz parçaya bölün ve istediğiniz parçayı sessize alıp hatayı izleyin.</div>
+      </li>
+      <li>
+        <span class="w-num n3">3</span>
+        <div><strong>Modül 3 (Bölüm 22 — TreeHFD):</strong> Boy ve kilo gibi birbirine yapışık özellikler olunca eski yöntemler neden sapar, <strong>TreeHFD</strong> San Francisco tepesini nasıl 2 kat net yakalar?</div>
+      </li>
+    </ul>
+    <div class="modal-footer">
+      <span style="font-size:12.5px; color:var(--muted);">İnternetsiz tek dosya • Yusuf Kaan Saçlı (20269258011)</span>
+      <button class="btn btn-primary" id="btnStartApp" onclick="closeWelcome()" style="font-size:15px; padding:10px 24px;">Başla →</button>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="header-inner">
+    <div class="top-row">
+      <div class="brand">
+        <div class="logo-orb">XAI</div>
+        <div>
+          <h1>Etkileşim ve Ayrıştırma Laboratuvarı — REPID &amp; TreeHFD</h1>
+          <p>Bölüm 21 &amp; Bölüm 22 • Yusuf Kaan Saçlı (20269258011)</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="hdr-btn" onclick="openWelcome()">❓ Ne Anlatıyor?</button>
+        <button class="hdr-btn" id="btnPresent" onclick="togglePresentMode()">🔎 Büyük Yazı (Sunum)</button>
+        <button class="hdr-btn" id="btnTheme" onclick="toggleTheme()">☀️ Açık Tema</button>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active t1" id="tabBtn1" onclick="switchModule(1)">
+        <span class="tab-num">1</span> H Yanılıyor! (Bölüm 21)
+      </button>
+      <button class="tab-btn t2" id="tabBtn2" onclick="switchModule(2)">
+        <span class="tab-num">2</span> Orkestra Ayrıştırma (Bölüm 22)
+      </button>
+      <button class="tab-btn t3" id="tabBtn3" onclick="switchModule(3)">
+        <span class="tab-num">3</span> Yapışık Özellikler &amp; SF Tepesi (Bölüm 22)
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ======================================================================
+       MODÜL 1: H YANILIYOR! (BÖLÜM 21)
+       ====================================================================== -->
+  <section id="mod1" class="module active">
+    <div class="learn-banner">
+      <div class="learn-text">
+        <div class="learn-kicker">Bu modülde ne öğreniyoruz?</div>
+        <div><strong>Günlük benzetme:</strong> Dondurma satışı = sıcaklık etkisi + hafta sonu etkisi + ikisi birleşince ortaya çıkan <strong>ekstra etki</strong>. Popüler <strong>H</strong> puanı bu ekstra etkiyi bazen yanlış ölçer; <strong>H*</strong> ise gerçeği söyler.</div>
+      </div>
+    </div>
+
+    <div class="steps-strip" id="m1Steps">
+      <span class="step-pill active" id="m1s1">1. 'Düz Yüzey' düğmesine bas</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m1s2">2. 'H Yanılıyor!' düğmesine bas ve ibrelere bak</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m1s3">3. 'Büyük ana etki sıralamayı bozuyor'u dene</span>
+    </div>
+
+    <div class="demo-caption" id="m1DemoCap"><span class="cap-badge">OTOMATİK TUR</span><span id="m1DemoCapText"></span></div>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn next-hint" id="m1BtnPlane" onclick="m1Preset('plane', 1)">📐 Düz Yüzey (Etkileşim Yok)</button>
+        <button class="btn btn-primary" id="m1BtnCurve" onclick="m1Preset('saddle', 0)">🌊 Eğri (Etkileşimli) Yüzey</button>
+        <button class="btn btn-danger" id="m1BtnTrap" onclick="m1Preset('trap', 2)">🚨 H Yanılıyor! (Sahte Alarm)</button>
+        <button class="btn" id="m1BtnTh4" onclick="m1Preset('theorem4', 3)">⚖️ Büyük Ana Etki Sıralamayı Bozuyor</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn" id="m1PlayBtn" onclick="m1TogglePlay()">⏸ Duraklat</button>
+        <button class="btn btn-demo" id="m1DemoBtn" onclick="m1ToggleDemo()">🎬 Otomatik Demo Turu</button>
+        <button class="btn" onclick="m1Reset()">↺ Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="grid-m1">
+      <!-- Left: 3D Surface -->
+      <div class="card">
+        <div class="card-title">
+          <span>3B Tahmin Yüzeyi: <span id="m1SurfaceType" style="color:var(--teal)">Eğri (etkileşimli) yüzey</span></span>
+          <span class="card-sub">Fareyle sürükleyip döndür</span>
+        </div>
+        <canvas id="canvasM1Surface" height="415"></canvas>
+      </div>
+
+      <!-- Right: Gauges + BIG Verdict + Simple Sliders -->
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="card-title">
+            <span>
+              Friedman H <button class="help-q" data-tip="Friedman H, etkileşim payını toplam etki paydasına böler. Payda çok küçülürse veya çok büyürse sonuç yanıltıcı olur.">?</button>
+              vs. Paydasız H* <button class="help-q" data-tip="H* (normalize edilmemiş), payda bölmesi yapmadan doğrudan gerçek etkileşim büyüklüğünü ölçer; tekil etkilerden etkilenmez.">?</button>
+            </span>
+          </div>
+          <canvas id="canvasM1Gauges" height="190"></canvas>
+
+          <!-- BIG CLEAR VERDICT -->
+          <div class="verdict-box good" id="m1Verdict">Hem H hem H* diyor: güçlü etkileşim var ✔</div>
+
+          <div style="margin-top:10px;">
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>Sıcaklık Ana Etkisi (<code class="mono">a</code>)</span>
+                <span class="slider-val" id="valA">0.80</span>
+              </div>
+              <input type="range" id="slA" min="0" max="3.5" step="0.02" value="0.80" oninput="m1SliderChanged()">
+            </div>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>Hafta Sonu Ana Etkisi (<code class="mono">b</code>)</span>
+                <span class="slider-val" id="valB">0.70</span>
+              </div>
+              <input type="range" id="slB" min="0" max="3.5" step="0.02" value="0.70" oninput="m1SliderChanged()">
+            </div>
+            <div class="slider-row slider-orange">
+              <div class="slider-head">
+                <span>İkisinin Ekstra Etkileşimi (<code class="mono">c</code>)</span>
+                <span class="slider-val" id="valC">2.20</span>
+              </div>
+              <input type="range" id="slC" min="0" max="3.0" step="0.01" value="2.20" oninput="m1SliderChanged()">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="live-story">
+      <span class="story-tag">Şu An Ne Oluyor?</span>
+      <span class="story-text" id="m1Story">İki özellik birlikte güçlü bir ekstra etki oluşturuyor; yüzey belirgin biçimde eğri ve iki ibre de gerçeği gösteriyor.</span>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       MODÜL 2: ORKESTRA AYRIŞTIRMA SAHNESİ (BÖLÜM 22)
+       ====================================================================== -->
+  <section id="mod2" class="module">
+    <div class="learn-banner orange">
+      <div class="learn-text">
+        <div class="learn-kicker">Bu modülde ne öğreniyoruz?</div>
+        <div><strong>Orkestra benzetmesi:</strong> Karmaşık bir kara kutu tahminini, bir orkestra kaydını 4 ayrı enstrüman kanalına ayırır gibi böleriz. İstediğiniz enstrümanı sessize alıp modelin ne kadar bozulduğunu izleyin.</div>
+      </div>
+    </div>
+
+    <div class="steps-strip" id="m2Steps">
+      <span class="step-pill active" id="m2s1">1. 'Enstrümanlara Ayır!' düğmesine bas</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m2s2">2. 'Ortak Uyum (f₁₂)' enstrümanını sessize al</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m2s3">3. Artan hatayı (RMSE) ve eksik yüzeyi izle</span>
+    </div>
+
+    <div class="demo-caption" id="m2DemoCap"><span class="cap-badge">OTOMATİK TUR</span><span id="m2DemoCapText"></span></div>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <select class="fn-select" id="m2FuncSelect" onchange="m2ChangeFunc()">
+          <option value="book">Örnek 1: Kitap Modeli (Üstel + Etkileşim)</option>
+          <option value="poly">Örnek 2: Dalgalı Model (Kare + Sinüs + Etkileşim)</option>
+        </select>
+        <button class="btn btn-orange next-hint" id="m2SplitBtn" onclick="m2ToggleSplit()">🎻 Enstrümanlara Ayır!</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn" id="m2PlayBtn" onclick="m2TogglePlay()">⏸ Duraklat</button>
+        <button class="btn btn-demo" id="m2DemoBtn" onclick="m2ToggleDemo()">🎬 Otomatik Demo Turu</button>
+        <button class="btn" onclick="m2Reset()">↺ Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>
+          Orkestra Mikseri — Enstrümanları Kapat / Aç
+          <button class="help-q" data-tip="Hiyerarşik diklik: Etkileşim kanalı (f₁₂), tekil ana etkilerden (f₁, f₂) rol çalmaz; her parça yalnızca kendi katkısını taşır.">?</button>
+        </span>
+        <span class="card-sub">Bir kanala tıklayarak sessize alın</span>
+      </div>
+
+      <div class="chip-row">
+        <button class="chip on c-gold" id="chipF0" onclick="m2ToggleComp('f0')">🥁 f₀ Temel Ortalama <span class="chip-state">AÇIK</span></button>
+        <button class="chip on" id="chipF1" onclick="m2ToggleComp('f1')">🎻 f₁(x₁) 1. Özellik <span class="chip-state">AÇIK</span></button>
+        <button class="chip on c-indigo" id="chipF2" onclick="m2ToggleComp('f2')">🎹 f₂(x₂) 2. Özellik <span class="chip-state">AÇIK</span></button>
+        <button class="chip on c-orange" id="chipF12" onclick="m2ToggleComp('f12')">🎷 f₁₂ Ortak Etkileşim <span class="chip-state">AÇIK</span></button>
+      </div>
+
+      <canvas id="canvasM2Stage" height="420"></canvas>
+
+      <div class="verdict-box good" id="m2Verdict">Tüm enstrümanlar açık ✔ — Model tahmini %100,0 doğrulukla kuruluyor (Hata: 0,000)</div>
+    </div>
+
+    <div class="live-story">
+      <span class="story-tag orange">Şu An Ne Oluyor?</span>
+      <span class="story-text" id="m2Story">Tüm orkestra tek bir karmaşık yüzey olarak çalıyor. 'Enstrümanlara Ayır!' düğmesine basıp 4 ayrı parçaya ayrılmasını izleyin.</span>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       MODÜL 3: YAPIŞIK ÖZELLİKLER & SAN FRANCISCO TEPESİ (BÖLÜM 22)
+       ====================================================================== -->
+  <section id="mod3" class="module">
+    <div class="learn-banner indigo">
+      <div class="learn-text">
+        <div class="learn-kicker">Bu modülde ne öğreniyoruz?</div>
+        <div><strong>Günlük benzetme:</strong> Boy ve kilo gibi birbirine yapışık (korelasyonlu) iki özellik olursa açıklamalar karışır. Eski yöntemler veride hiç olmayan bölgelere bakıp saparken, <strong>TreeHFD</strong> doğru eğriye yapışık kalır.</div>
+      </div>
+    </div>
+
+    <div class="steps-strip" id="m3Steps">
+      <span class="step-pill active" id="m3s1">1. 'Özellikleri Yapıştır (0 → 0,95)' düğmesine bas</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m3s2">2. Kırmızı boş köşeleri ve sapan turuncu çizgiyi izle</span>
+      <span class="step-arrow">→</span>
+      <span class="step-pill" id="m3s3">3. 'San Francisco Tepesini Göster'e bas</span>
+    </div>
+
+    <div class="demo-caption" id="m3DemoCap"><span class="cap-badge">OTOMATİK TUR</span><span id="m3DemoCapText"></span></div>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn btn-primary next-hint" id="m3SweepBtn" onclick="m3StartSweep()">🚀 Özellikleri Yapıştır (0 → 0,95)</button>
+        <button class="btn" onclick="m3SetRho(0.0)">Bağımsız (ρ = 0,00)</button>
+        <button class="btn" onclick="m3SetRho(0.90)">Çok Yapışık (ρ = 0,90)</button>
+        <button class="btn btn-orange" id="m3SfFocusBtn" onclick="m3ToggleSfMode()">🌉 San Francisco Tepesini Göster</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn" id="m3PlayBtn" onclick="m3TogglePlay()">⏸ Duraklat</button>
+        <button class="btn btn-demo" id="m3DemoBtn" onclick="m3ToggleDemo()">🎬 Otomatik Demo Turu</button>
+        <button class="btn" onclick="m3Reset()">↺ Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px; padding:10px 16px;">
+      <div class="slider-row" style="margin-bottom:0;">
+        <div class="slider-head">
+          <span>
+            İki Özellik Ne Kadar Yapışık? (Korelasyon <code class="mono">ρ</code>)
+            <button class="help-q" data-tip="Korelasyon (ρ), iki özelliğin birlikte hareket etme derecesidir. California verisinde Enlem ile Boylam arasında |r| = 0,92 vardır.">?</button>
+          </span>
+          <span class="slider-val" id="valRho">0.00</span>
+        </div>
+        <input type="range" id="slRho" min="0" max="0.95" step="0.01" value="0.00" oninput="m3SliderChanged()">
+      </div>
+    </div>
+
+    <div class="verdict-box good" id="m3Verdict">Özellikler bağımsız ✔ — Hem TreeHFD hem TreeSHAP doğru eğriyi yakalıyor</div>
+
+    <div class="grid-m3-top">
+      <div class="card">
+        <div class="card-title">
+          <span>
+            Veri Noktaları &amp; Boş Bölgeler
+            <button class="help-q" data-tip="Ekstrapolasyon: Klasik yöntemlerin, gerçek veride hiç rastlanmayan kırmızı köşelere (ör. 1,90 m boy + 40 kg kilo gibi) bakıp modeli sorgulamasıdır.">?</button>
+          </span>
+          <span class="card-sub" id="m3ExtrapPct">Veride hiç olmayan bölge: %0</span>
+        </div>
+        <canvas id="canvasM3Cloud" height="270"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>
+            Eğri Yarışı: TreeHFD (Turkuaz) vs. TreeSHAP (Turuncu)
+            <button class="help-q" data-tip="TreeHFD, ağaç kutularındaki gerçek veri yoğunluğunu kullandığı için korelasyon artınca bile doğru ana etki eğrisine yakın kalır.">?</button>
+          </span>
+          <span class="card-sub mono" id="m3RmseLbl">TreeHFD hata: 0,043 | TreeSHAP: 0,044</span>
+        </div>
+        <canvas id="canvasM3Curves" height="270"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom: San Francisco Peak -->
+    <div class="card" id="m3SfCard">
+      <div class="card-title">
+        <span>🌉 Gerçek Veri: San Francisco Fiyat Tepesi (−122,4° Boylam)</span>
+        <span class="card-sub mono" id="m3ScanCursor">TreeHFD: +0,785 ✔  vs.  TreeSHAP: +0,380 (2× sönük)</span>
+      </div>
+      <canvas id="canvasM3SF" height="195"></canvas>
+    </div>
+
+    <div class="live-story">
+      <span class="story-tag indigo">Şu An Ne Oluyor?</span>
+      <span class="story-text" id="m3Story">Özellikler bağımsızken veri her yere yayılır ve tüm yöntemler doğruyu bulur. 'Özellikleri Yapıştır' düğmesine basıp ne bozulduğunu izleyin.</span>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ============================================================================
+// GLOBAL STATE, MODAL, TOOLTIPS & PRESENTATION MODE (OFFLINE, 60 FPS)
+// ============================================================================
+let activeModule = 1;
+let isLight = false;
+let isPresent = false;
+let globalTime = 0;
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function easeInOutCubic(t) { return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }
+function fmtTr(v, d=2) { return v.toFixed(d).replace('.', ','); }
+
+function closeWelcome() { document.getElementById('welcomeModal').classList.add('hidden'); }
+function openWelcome() { document.getElementById('welcomeModal').classList.remove('hidden'); }
+
+function toggleTheme() {
+  isLight = !isLight;
+  document.body.classList.toggle('light-theme', isLight);
+  document.getElementById('btnTheme').textContent = isLight ? '🌙 Koyu Tema' : '☀️ Açık Tema';
+}
+
+function togglePresentMode() {
+  isPresent = !isPresent;
+  document.body.classList.toggle('present-mode', isPresent);
+  const btn = document.getElementById('btnPresent');
+  btn.classList.toggle('active-mode', isPresent);
+  btn.textContent = isPresent ? '🔎 Normal Yazı' : '🔎 Büyük Yazı (Sunum)';
+}
+
+function switchModule(num) {
+  activeModule = num;
+  [1, 2, 3].forEach(i => {
+    document.getElementById('mod' + i).classList.toggle('active', i === num);
+    document.getElementById('tabBtn' + i).classList.toggle('active', i === num);
+  });
+}
+
+// "?" tooltip popovers (hover & click)
+(function initTooltips() {
+  const tip = document.getElementById('helpTip');
+  let pinned = null;
+  function showTip(el) {
+    tip.textContent = el.getAttribute('data-tip');
+    tip.classList.add('show');
+    const r = el.getBoundingClientRect();
+    const tw = Math.min(300, tip.offsetWidth || 260);
+    let left = r.left + r.width / 2 - tw / 2;
+    left = clamp(left, 12, window.innerWidth - tw - 12);
+    let top = r.bottom + 8;
+    if (top + 90 > window.innerHeight) top = r.top - 78;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function hideTip() { tip.classList.remove('show'); }
+  document.querySelectorAll('.help-q').forEach(btn => {
+    btn.addEventListener('mouseenter', () => { if (!pinned) showTip(btn); });
+    btn.addEventListener('mouseleave', () => { if (!pinned) hideTip(); });
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (pinned === btn) { pinned = null; hideTip(); }
+      else { pinned = btn; showTip(btn); }
+    });
+  });
+  document.addEventListener('click', () => { pinned = null; hideTip(); });
+})();
+
+function getThemeColors() {
+  return isLight ? {
+    bg: '#f1f5f9', grid: 'rgba(15,23,42,0.09)', axis: 'rgba(15,23,42,0.35)',
+    text: '#0f172a', muted: '#475569', teal: '#0f766e', orange: '#c2410c',
+    gold: '#b45309', crimson: '#e11d48', indigo: '#4f46e5', white: '#0f172a',
+    cardBg: 'rgba(255,255,255,0.95)', cardStroke: 'rgba(15,23,42,0.16)'
+  } : {
+    bg: '#081529', grid: 'rgba(148,163,184,0.10)', axis: 'rgba(203,213,225,0.38)',
+    text: '#f1f5f9', muted: '#94a3b8', teal: '#2dd4bf', orange: '#fb923c',
+    gold: '#facc15', crimson: '#f43f5e', indigo: '#818cf8', white: '#ffffff',
+    cardBg: 'rgba(15,31,56,0.94)', cardStroke: 'rgba(148,163,184,0.28)'
+  };
+}
+
+function heatColor(t) {
+  t = clamp(t, 0, 1);
+  const stops = [[18,42,94],[15,118,110],[45,212,191],[250,204,21],[251,146,60],[244,63,94]];
+  const sc = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(sc));
+  const f = sc - i;
+  return `rgb(${Math.round(lerp(stops[i][0],stops[i+1][0],f))},${Math.round(lerp(stops[i][1],stops[i+1][1],f))},${Math.round(lerp(stops[i][2],stops[i+1][2],f))})`;
+}
+
+function setupCanvas(canvas) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(280, Math.floor(canvas.clientWidth));
+  const h = parseInt(canvas.getAttribute('data-h') || canvas.getAttribute('height'), 10);
+  canvas.setAttribute('data-h', h);
+  // Yüksekliği CSS ile sabitle: canvas'ın iç çözünürlüğü değişince sayfa yerleşimi kaymasın
+  if (canvas.style.height !== h + 'px') canvas.style.height = h + 'px';
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr; canvas.height = h * dpr;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function project3D(x, y, z, cx, cy, scale, yaw, pitch) {
+  const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x1 = x * cyaw - y * syaw;
+  const y1 = x * syaw + y * cyaw;
+  const y2 = y1 * cp - z * sp;
+  const z2 = y1 * sp + z * cp;
+  const persp = 4.6 / (4.6 - y2 * 0.35);
+  return { sx: cx + x1 * scale * persp, sy: cy - z2 * scale * persp, depth: y2 };
+}
+
+// ============================================================================
+// MODÜL 1: H YANILIYOR! (BÖLÜM 21)
+// ============================================================================
+const m1 = {
+  targetA: 0.80, targetB: 0.70, targetC: 2.20,
+  a: 0.80, b: 0.70, c: 2.20,
+  hDisp: 0.76, hStarDisp: 0.73,
+  yaw: 0.68, pitch: 0.52,
+  playing: true, dragging: false, lastX: 0, lastY: 0,
+  demoRunning: false, demoTimer: 0, demoStage: -1,
+  guidedStep: 1,
+  particles: Array.from({length: 36}, (_, i) => ({
+    x1: ((i * 37) % 100) / 50 - 1,
+    x2: ((i * 61 + 17) % 100) / 50 - 1,
+    vx: (((i % 5) - 2) * 0.0045) || 0.004,
+    vy: ((((i + 2) % 5) - 2) * 0.0045) || -0.0035
+  }))
+};
+
+function m1UpdateGuide(nextStep) {
+  m1.guidedStep = nextStep;
+  ['m1BtnPlane','m1BtnTrap','m1BtnTh4'].forEach(id => document.getElementById(id).classList.remove('next-hint'));
+  if (nextStep === 1) document.getElementById('m1BtnPlane').classList.add('next-hint');
+  else if (nextStep === 2) document.getElementById('m1BtnTrap').classList.add('next-hint');
+  else if (nextStep === 3) document.getElementById('m1BtnTh4').classList.add('next-hint');
+
+  [1, 2, 3].forEach(s => {
+    const el = document.getElementById('m1s' + s);
+    el.classList.toggle('done', s < nextStep);
+    el.classList.toggle('active', s === nextStep);
+  });
+}
+
+function m1UpdateLabels() {
+  document.getElementById('valA').textContent = fmtTr(m1.targetA);
+  document.getElementById('valB').textContent = fmtTr(m1.targetB);
+  document.getElementById('valC').textContent = fmtTr(m1.targetC);
+}
+
+function m1SliderChanged() {
+  m1StopDemo();
+  m1.targetA = parseFloat(document.getElementById('slA').value);
+  m1.targetB = parseFloat(document.getElementById('slB').value);
+  m1.targetC = parseFloat(document.getElementById('slC').value);
+  m1UpdateLabels();
+}
+
+function m1Preset(type, stepClicked) {
+  if (type === 'plane') { m1.targetA = 1.60; m1.targetB = 1.20; m1.targetC = 0.00; }
+  else if (type === 'saddle') { m1.targetA = 0.80; m1.targetB = 0.70; m1.targetC = 2.40; }
+  else if (type === 'trap') { m1.targetA = 0.00; m1.targetB = 0.00; m1.targetC = 0.03; }
+  else if (type === 'theorem4') { m1.targetA = 3.50; m1.targetB = 1.00; m1.targetC = 1.60; }
+  document.getElementById('slA').value = m1.targetA;
+  document.getElementById('slB').value = m1.targetB;
+  document.getElementById('slC').value = m1.targetC;
+  m1UpdateLabels();
+  if (stepClicked === 1 && m1.guidedStep === 1) m1UpdateGuide(2);
+  else if (stepClicked === 2 && m1.guidedStep <= 2) m1UpdateGuide(3);
+  else if (stepClicked === 3) m1UpdateGuide(4);
+}
+
+function m1TogglePlay() {
+  m1.playing = !m1.playing;
+  document.getElementById('m1PlayBtn').textContent = m1.playing ? '⏸ Duraklat' : '▶ Oynat';
+}
+function m1StopDemo() {
+  m1.demoRunning = false;
+  document.getElementById('m1DemoBtn').classList.remove('running');
+  document.getElementById('m1DemoBtn').textContent = '🎬 Otomatik Demo Turu';
+  document.getElementById('m1DemoCap').classList.remove('show');
+}
+function m1ToggleDemo() {
+  if (m1.demoRunning) { m1StopDemo(); return; }
+  m1.demoRunning = true; m1.demoTimer = 0; m1.demoStage = -1;
+  document.getElementById('m1DemoBtn').classList.add('running');
+  document.getElementById('m1DemoBtn').textContent = '⏹ Turu Durdur';
+  document.getElementById('m1DemoCap').classList.add('show');
+}
+function m1Reset() { m1StopDemo(); m1.yaw = 0.68; m1.pitch = 0.52; m1Preset('saddle', 0); m1UpdateGuide(1); }
+
+(function bindM1Drag() {
+  const cv = document.getElementById('canvasM1Surface');
+  cv.addEventListener('pointerdown', e => { m1.dragging = true; m1.lastX = e.clientX; m1.lastY = e.clientY; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => {
+    if (!m1.dragging) return;
+    m1.yaw += (e.clientX - m1.lastX) * 0.008;
+    m1.pitch = clamp(m1.pitch + (e.clientY - m1.lastY) * 0.006, 0.22, 1.15);
+    m1.lastX = e.clientX; m1.lastY = e.clientY;
+  });
+  cv.addEventListener('pointerup', () => { m1.dragging = false; });
+})();
+
+function renderM1(dt) {
+  if (m1.demoRunning) {
+    m1.demoTimer += dt;
+    const stages = [
+      { p: 'plane',    txt: 'Adım 1/4: Önce etkileşimsiz düz yüzey — iki ibre de 0 gösteriyor.' },
+      { p: 'saddle',   txt: 'Adım 2/4: Güçlü etkileşim eklenince yüzey eğiliyor; hem H hem H* yükseliyor.' },
+      { p: 'trap',     txt: 'Adım 3/4: DİKKAT! Yüzey dümdüz ama payda sıfıra indiği için H = 1,00 diye yanılıyor; H* = 0,01 ✔' },
+      { p: 'theorem4', txt: 'Adım 4/4: Büyük tekil ana etki (a=3,5) eklenince güçlü etkileşim H ibresinde küçük görünüyor!' }
+    ];
+    const st = Math.floor(m1.demoTimer / 4.2) % stages.length;
+    if (st !== m1.demoStage) {
+      m1.demoStage = st;
+      m1Preset(stages[st].p, 0);
+      document.getElementById('m1DemoCapText').textContent = stages[st].txt;
+    }
+  }
+
+  m1.a = lerp(m1.a, m1.targetA, 0.12);
+  m1.b = lerp(m1.b, m1.targetB, 0.12);
+  m1.c = lerp(m1.c, m1.targetC, 0.12);
+  if (m1.playing && !m1.dragging) m1.yaw += dt * 0.24;
+
+  // Exact analytical H & H* for X1, X2 ~ U(-1, 1)
+  const num = (m1.c * m1.c) / 9.0;
+  const den = (m1.a * m1.a + m1.b * m1.b) / 3.0 + num;
+  const h2 = den > 1e-10 ? num / den : 0.0;
+  const h = Math.sqrt(h2);
+  const hStar = Math.sqrt(num);
+  m1.hDisp = lerp(m1.hDisp, h, 0.16);
+  m1.hStarDisp = lerp(m1.hStarDisp, hStar, 0.16);
+
+  const isTrap = (h > 0.82 && hStar < 0.08 && m1.c > 0.001);
+  const isSuppressed = (m1.a > 2.4 && m1.c > 1.0 && h < 0.40);
+
+  const verdict = document.getElementById('m1Verdict');
+  const sType = document.getElementById('m1SurfaceType');
+  const story = document.getElementById('m1Story');
+
+  if (isTrap) {
+    sType.textContent = 'Neredeyse dümdüz yüzey (etkileşim yok denecek kadar az)';
+    sType.style.color = 'var(--crimson)';
+    verdict.className = 'verdict-box bad';
+    verdict.innerHTML = 'H diyor: çok etkileşim var ✖ &nbsp;/&nbsp; H* diyor: neredeyse yok ✔';
+    story.innerHTML = 'Yüzey dümdüz olduğu halde tekil etkiler sıfıra yakın olduğundan <strong>H ibresi 1,00 ile yanlış alarm veriyor</strong>. Paydasız <strong>H*</strong> ise gerçeği (0,01) sakin biçimde gösteriyor.';
+  } else if (m1.c < 0.05) {
+    sType.textContent = 'Düz yüzey (etkileşim yok)';
+    sType.style.color = 'var(--teal)';
+    verdict.className = 'verdict-box good';
+    verdict.innerHTML = 'Hem H hem H* diyor: etkileşim yok (0,00) ✔';
+    story.innerHTML = 'Sıcaklık ve hafta sonu birbirinden bağımsız ekleniyor; yüzey tamamen düz ve iki ölçüt de etkileşim olmadığını doğru söylüyor.';
+  } else if (isSuppressed) {
+    sType.textContent = 'Güçlü etkileşim + çok büyük ana etki';
+    sType.style.color = 'var(--orange)';
+    verdict.className = 'verdict-box warn';
+    verdict.innerHTML = `H diyor: zayıf (${fmtTr(h)}) ✖ &nbsp;/&nbsp; H* diyor: güçlü (${fmtTr(hStar)}) ✔`;
+    story.innerHTML = 'Sıcaklığın tekil etkisi çok büyük olduğu için <strong>H kesrinin paydası şişiyor</strong> ve güçlü etkileşimi küçük gösteriyor. <strong>H*</strong> bu tuzağa düşmüyor.';
+  } else {
+    sType.textContent = 'Eğri (etkileşimli) yüzey';
+    sType.style.color = 'var(--teal)';
+    verdict.className = 'verdict-box good';
+    verdict.innerHTML = `Hem H (${fmtTr(h)}) hem H* (${fmtTr(hStar)}) diyor: etkileşim var ✔`;
+    story.innerHTML = 'İki özellik birlikte ekstra bir sıçrama oluşturuyor; tahmin yüzeyi eğiliyor ve iki ibre de etkileşimi yakalıyor.';
+  }
+
+  // Draw 3D Surface
+  const { ctx, w, h: ch } = setupCanvas(document.getElementById('canvasM1Surface'));
+  const tc = getThemeColors();
+  ctx.clearRect(0, 0, w, ch);
+  const cx = w * 0.50, cy = ch * 0.55, scale = Math.min(w, ch) * 0.30, N = 16, zScale = 0.23;
+
+  ctx.strokeStyle = tc.grid; ctx.lineWidth = 1;
+  for (let i = -4; i <= 4; i++) {
+    const t = i / 4;
+    const p1 = project3D(t, -1, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+    const p2 = project3D(t, 1, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+    ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+    const p3 = project3D(-1, t, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+    const p4 = project3D(1, t, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+    ctx.beginPath(); ctx.moveTo(p3.sx, p3.sy); ctx.lineTo(p4.sx, p4.sy); ctx.stroke();
+  }
+
+  const quads = [];
+  const evalZ = (u, v) => (m1.a * u + m1.b * v + m1.c * u * v) * zScale;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const u0 = -1 + 2*i/N, u1 = -1 + 2*(i+1)/N, v0 = -1 + 2*j/N, v1 = -1 + 2*(j+1)/N;
+      const z00 = evalZ(u0,v0), z10 = evalZ(u1,v0), z11 = evalZ(u1,v1), z01 = evalZ(u0,v1);
+      const p00 = project3D(u0,v0,z00, cx, cy, scale, m1.yaw, m1.pitch);
+      const p10 = project3D(u1,v0,z10, cx, cy, scale, m1.yaw, m1.pitch);
+      const p11 = project3D(u1,v1,z11, cx, cy, scale, m1.yaw, m1.pitch);
+      const p01 = project3D(u0,v1,z01, cx, cy, scale, m1.yaw, m1.pitch);
+      quads.push({ pts:[p00,p10,p11,p01], avgZ:(z00+z10+z11+z01)/4, d:(p00.depth+p10.depth+p11.depth+p01.depth)/4 });
+    }
+  }
+  quads.sort((q1, q2) => q1.d - q2.d);
+  for (const q of quads) {
+    ctx.beginPath();
+    ctx.moveTo(q.pts[0].sx, q.pts[0].sy); ctx.lineTo(q.pts[1].sx, q.pts[1].sy);
+    ctx.lineTo(q.pts[2].sx, q.pts[2].sy); ctx.lineTo(q.pts[3].sx, q.pts[3].sy);
+    ctx.closePath();
+    ctx.fillStyle = heatColor(clamp((q.avgZ / 1.45) * 0.5 + 0.5, 0, 1));
+    ctx.globalAlpha = 0.84; ctx.fill();
+    ctx.globalAlpha = 0.25; ctx.strokeStyle = tc.white; ctx.lineWidth = 0.7; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const pt of m1.particles) {
+    if (m1.playing) {
+      pt.x1 += pt.vx; pt.x2 += pt.vy;
+      if (pt.x1 > 0.96 || pt.x1 < -0.96) pt.vx *= -1;
+      if (pt.x2 > 0.96 || pt.x2 < -0.96) pt.vy *= -1;
+    }
+    const pr = project3D(pt.x1, pt.x2, evalZ(pt.x1, pt.x2) + 0.03, cx, cy, scale, m1.yaw, m1.pitch);
+    ctx.beginPath(); ctx.arc(pr.sx, pr.sy, 3.0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+  }
+
+  const ax1 = project3D(1.24, -1.0, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+  const ax2 = project3D(-1.0, 1.24, -1.15, cx, cy, scale, m1.yaw, m1.pitch);
+  ctx.fillStyle = tc.muted; ctx.font = '700 12px Segoe UI, sans-serif';
+  ctx.fillText('Sıcaklık (x₁)', ax1.sx - 20, ax1.sy);
+  ctx.fillText('Hafta Sonu (x₂)', ax2.sx - 30, ax2.sy);
+
+  // Draw Gauges
+  const gCv = setupCanvas(document.getElementById('canvasM1Gauges'));
+  const gctx = gCv.ctx, gw = gCv.w, gh = gCv.h;
+  gctx.clearRect(0, 0, gw, gh);
+  function drawGauge(cxG, cyG, rad, val, title, sub, col, alarm) {
+    const sA = Math.PI * 0.80, eA = Math.PI * 2.20, cA = sA + clamp(val, 0, 1) * (eA - sA);
+    gctx.beginPath(); gctx.arc(cxG, cyG, rad, sA, eA);
+    gctx.strokeStyle = tc.grid; gctx.lineWidth = 14; gctx.lineCap = 'round'; gctx.stroke();
+
+    gctx.beginPath(); gctx.arc(cxG, cyG, rad, sA, cA);
+    gctx.strokeStyle = alarm ? tc.crimson : col; gctx.lineWidth = 14; gctx.lineCap = 'round';
+    if (alarm) { gctx.shadowColor = tc.crimson; gctx.shadowBlur = 16; }
+    gctx.stroke(); gctx.shadowBlur = 0;
+
+    gctx.beginPath(); gctx.moveTo(cxG, cyG);
+    gctx.lineTo(cxG + Math.cos(cA)*(rad - 16), cyG + Math.sin(cA)*(rad - 16));
+    gctx.strokeStyle = tc.text; gctx.lineWidth = 3; gctx.stroke();
+    gctx.beginPath(); gctx.arc(cxG, cyG, 5, 0, Math.PI*2); gctx.fillStyle = alarm ? tc.crimson : col; gctx.fill();
+
+    gctx.textAlign = 'center';
+    gctx.fillStyle = alarm ? tc.crimson : tc.text;
+    gctx.font = '800 24px Consolas, monospace';
+    gctx.fillText(fmtTr(val, 2), cxG, cyG + 32);
+    gctx.fillStyle = tc.text; gctx.font = '700 13px Segoe UI, sans-serif';
+    gctx.fillText(title, cxG, cyG + 53);
+    gctx.fillStyle = alarm ? tc.crimson : tc.muted; gctx.font = '600 11.5px Segoe UI, sans-serif';
+    gctx.fillText(sub, cxG, cyG + 70);
+    gctx.textAlign = 'left';
+  }
+  const rG = Math.min(gw * 0.175, 62);
+  drawGauge(gw * 0.27, gh * 0.48, rG, m1.hDisp, 'Standart H', isTrap ? '✖ H YANILIYOR!' : (isSuppressed ? '✖ BASTIRILDI!' : 'Kesir Ölçütü'), tc.orange, isTrap || isSuppressed);
+  drawGauge(gw * 0.73, gh * 0.48, rG, m1.hStarDisp, 'Paydasız H*', '✔ Gerçek Güç', tc.teal, false);
+}
+
+// ============================================================================
+// MODÜL 2: ORKESTRA AYRIŞTIRMA SAHNESİ (BÖLÜM 22)
+// ============================================================================
+const m2 = {
+  funcId: 'book', isSplit: false, splitT: 0, targetSplitT: 0,
+  active: { f0: true, f1: true, f2: true, f12: true },
+  playing: true, rot: 0.55,
+  demoRunning: false, demoTimer: 0, demoStep: -1,
+  guidedStep: 1
+};
+const M2_FUNCS = {
+  book: {
+    f0: () => 2 + (Math.exp(1) - Math.exp(-1)) / 2,
+    f1: x1 => Math.exp(x1) - (Math.exp(1) - Math.exp(-1)) / 2,
+    f2: x2 => -x2,
+    f12: (x1, x2) => x1 * x2
+  },
+  poly: {
+    f0: () => 1.8,
+    f1: x1 => 0.9 * (x1 * x1 - 1 / 3),
+    f2: x2 => 0.8 * Math.sin(2 * x2),
+    f12: (x1, x2) => 1.4 * x1 * x2
+  }
+};
+const M2_NAMES = { f0: 'f₀ Temel Ortalama', f1: 'f₁ (1. Özellik)', f2: 'f₂ (2. Özellik)', f12: 'f₁₂ (Ortak Etkileşim)' };
+
+function m2UpdateGuide(ns) {
+  m2.guidedStep = ns;
+  document.getElementById('m2SplitBtn').classList.toggle('next-hint', ns === 1);
+  document.getElementById('chipF12').classList.toggle('next-hint', ns === 2);
+  [1, 2, 3].forEach(s => {
+    const el = document.getElementById('m2s' + s);
+    el.classList.toggle('done', s < ns);
+    el.classList.toggle('active', s === ns);
+  });
+}
+
+function m2SyncChips() {
+  const map = { f0: 'chipF0', f1: 'chipF1', f2: 'chipF2', f12: 'chipF12' };
+  Object.keys(map).forEach(k => {
+    const el = document.getElementById(map[k]);
+    el.classList.toggle('on', m2.active[k]);
+    el.querySelector('.chip-state').textContent = m2.active[k] ? 'AÇIK' : 'SESSİZ';
+  });
+}
+
+function m2ChangeFunc() { m2.funcId = document.getElementById('m2FuncSelect').value; }
+function m2ToggleSplit() {
+  m2.isSplit = !m2.isSplit;
+  m2.targetSplitT = m2.isSplit ? 1.0 : 0.0;
+  document.getElementById('m2SplitBtn').textContent = m2.isSplit ? '🧲 Tek Seste Birleştir' : '🎻 Enstrümanlara Ayır!';
+  if (m2.isSplit && m2.guidedStep === 1) m2UpdateGuide(2);
+}
+function m2ToggleComp(key) {
+  m2.active[key] = !m2.active[key];
+  m2SyncChips();
+  if (key === 'f12' && !m2.active.f12 && m2.guidedStep <= 2) m2UpdateGuide(3);
+}
+function m2TogglePlay() {
+  m2.playing = !m2.playing;
+  document.getElementById('m2PlayBtn').textContent = m2.playing ? '⏸ Duraklat' : '▶ Oynat';
+}
+function m2StopDemo() {
+  m2.demoRunning = false;
+  document.getElementById('m2DemoBtn').classList.remove('running');
+  document.getElementById('m2DemoBtn').textContent = '🎬 Otomatik Demo Turu';
+  document.getElementById('m2DemoCap').classList.remove('show');
+}
+function m2ToggleDemo() {
+  if (m2.demoRunning) { m2StopDemo(); return; }
+  m2.demoRunning = true; m2.demoTimer = 0; m2.demoStep = -1;
+  document.getElementById('m2DemoBtn').classList.add('running');
+  document.getElementById('m2DemoBtn').textContent = '⏹ Turu Durdur';
+  document.getElementById('m2DemoCap').classList.add('show');
+}
+function m2Reset() {
+  m2StopDemo();
+  m2.isSplit = false; m2.targetSplitT = 0;
+  document.getElementById('m2SplitBtn').textContent = '🎻 Enstrümanlara Ayır!';
+  m2.active = { f0: true, f1: true, f2: true, f12: true };
+  m2SyncChips(); m2UpdateGuide(1);
+}
+
+function renderM2(dt) {
+  if (m2.demoRunning) {
+    m2.demoTimer += dt;
+    const caps = [
+      'Adım 1/4: Karmaşık kara kutu modeli tek parça orkestra sesi gibi görünüyor.',
+      'Adım 2/4: Tek tıkla 4 ayrı enstrüman kanalına (f₀, f₁, f₂, f₁₂) böldük!',
+      'Adım 3/4: Ortak etkileşim kanalı (f₁₂) sessize alınınca yüzey bozuluyor ve hata yükseliyor!',
+      'Adım 4/4: Tüm kanallar açılınca model tahmini %100 doğrulukla geri geliyor ✔'
+    ];
+    const step = Math.floor(m2.demoTimer / 3.6) % 4;
+    if (step !== m2.demoStep) {
+      m2.demoStep = step;
+      document.getElementById('m2DemoCapText').textContent = caps[step];
+      if (step === 0) { m2.isSplit = false; m2.targetSplitT = 0; m2.active = {f0:true,f1:true,f2:true,f12:true}; }
+      else if (step === 1) { m2.isSplit = true; m2.targetSplitT = 1; }
+      else if (step === 2) { m2.active.f12 = false; }
+      else if (step === 3) { m2.active = {f0:true,f1:true,f2:true,f12:true}; }
+      document.getElementById('m2SplitBtn').textContent = m2.isSplit ? '🧲 Tek Seste Birleştir' : '🎻 Enstrümanlara Ayır!';
+      m2SyncChips();
+    }
+  }
+
+  m2.splitT = lerp(m2.splitT, m2.targetSplitT, 0.085);
+  if (m2.playing) m2.rot += dt * 0.32;
+
+  const fn = M2_FUNCS[m2.funcId];
+  const f0Val = fn.f0();
+  let sumTrue = 0, sumTrueSq = 0, sumErrSq = 0, nPts = 0;
+  for (let i = 0; i < 15; i++) {
+    const x1 = -1 + 2*i/14;
+    for (let j = 0; j < 15; j++) {
+      const x2 = -1 + 2*j/14;
+      const v0 = f0Val, v1 = fn.f1(x1), v2 = fn.f2(x2), v12 = fn.f12(x1, x2);
+      const yT = v0 + v1 + v2 + v12;
+      const yR = (m2.active.f0?v0:0) + (m2.active.f1?v1:0) + (m2.active.f2?v2:0) + (m2.active.f12?v12:0);
+      sumTrue += yT; sumTrueSq += yT*yT; sumErrSq += (yT - yR)**2; nPts++;
+    }
+  }
+  const varY = sumTrueSq/nPts - (sumTrue/nPts)**2;
+  const mse = sumErrSq/nPts, rmse = Math.sqrt(mse);
+  const explPct = clamp((1 - mse / varY) * 100, 0, 100);
+
+  const offList = Object.keys(m2.active).filter(k => !m2.active[k]);
+  const vBox = document.getElementById('m2Verdict');
+  const stEl = document.getElementById('m2Story');
+  if (offList.length > 0) {
+    vBox.className = 'verdict-box warn';
+    vBox.innerHTML = `Sessize alınan kanal var ✖ — Doğruluk %${fmtTr(explPct, 1)}'e düştü (Hata: ${fmtTr(rmse, 3)})`;
+    stEl.innerHTML = `<strong>${offList.map(k => M2_NAMES[k]).join(', ')}</strong> kapatıldığı için sol taraftaki model eksik kaldı ve hata <strong>${fmtTr(rmse, 3)}</strong> oldu.`;
+  } else if (m2.splitT > 0.5) {
+    vBox.className = 'verdict-box good';
+    vBox.innerHTML = `4 enstrüman ayrı ama toplam %100,0 tam ✔ — Hata: 0,000`;
+    stEl.innerHTML = 'Kara kutu tahmini 4 temiz kanala bölündü. Üstteki bir enstrümana tıklayıp sessize alın; o kanalın modele ne kadar katkı verdiğini hemen göreceksiniz.';
+  } else {
+    vBox.className = 'verdict-box good';
+    vBox.innerHTML = 'Tüm enstrümanlar açık ✔ — Model tahmini %100,0 doğrulukla kuruluyor';
+    stEl.innerHTML = 'Tüm orkestra tek bir karmaşık yüzey olarak çalıyor. <strong>Enstrümanlara Ayır!</strong> düğmesine basıp 4 anlaşılır parçaya bölünmesini izleyin.';
+  }
+
+  // Draw Stage
+  const { ctx, w, h } = setupCanvas(document.getElementById('canvasM2Stage'));
+  const tc = getThemeColors();
+  ctx.clearRect(0, 0, w, h);
+  const eT = easeInOutCubic(m2.splitT);
+
+  if (eT > 0.08) {
+    const lx = w * 0.23, ly = h * 0.50;
+    const tgs = [
+      { x: w*0.54, y: h*0.27, col: tc.gold, on: m2.active.f0 },
+      { x: w*0.84, y: h*0.27, col: tc.teal, on: m2.active.f1 },
+      { x: w*0.54, y: h*0.74, col: tc.indigo, on: m2.active.f2 },
+      { x: w*0.84, y: h*0.74, col: tc.orange, on: m2.active.f12 },
+    ];
+    for (const tg of tgs) {
+      ctx.save();
+      ctx.globalAlpha = eT * (tg.on ? 0.55 : 0.12);
+      ctx.strokeStyle = tg.col; ctx.lineWidth = tg.on ? 2.2 : 1;
+      ctx.setLineDash([6, 6]); ctx.lineDashOffset = -globalTime * 35;
+      ctx.beginPath(); ctx.moveTo(lx + w*0.11, ly);
+      ctx.bezierCurveTo(w*0.42, ly, w*0.42, tg.y, tg.x - w*0.10, tg.y);
+      ctx.stroke(); ctx.restore();
+    }
+  }
+
+  function drawMini(cxS, cyS, sc, evFn, title, acc, alpha) {
+    const N = 12, qs = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const u0=-1+2*i/N, u1=-1+2*(i+1)/N, v0=-1+2*j/N, v1=-1+2*(j+1)/N;
+      const z00=evFn(u0,v0), z10=evFn(u1,v0), z11=evFn(u1,v1), z01=evFn(u0,v1);
+      const p00=project3D(u0,v0,z00,cxS,cyS,sc,m2.rot,0.54), p10=project3D(u1,v0,z10,cxS,cyS,sc,m2.rot,0.54);
+      const p11=project3D(u1,v1,z11,cxS,cyS,sc,m2.rot,0.54), p01=project3D(u0,v1,z01,cxS,cyS,sc,m2.rot,0.54);
+      qs.push({pts:[p00,p10,p11,p01], avgZ:(z00+z10+z11+z01)/4, d:(p00.depth+p10.depth+p11.depth+p01.depth)/4});
+    }
+    qs.sort((a,b)=>a.d-b.d);
+    for (const q of qs) {
+      ctx.beginPath(); ctx.moveTo(q.pts[0].sx,q.pts[0].sy); ctx.lineTo(q.pts[1].sx,q.pts[1].sy);
+      ctx.lineTo(q.pts[2].sx,q.pts[2].sy); ctx.lineTo(q.pts[3].sx,q.pts[3].sy); ctx.closePath();
+      ctx.fillStyle = heatColor(clamp(q.avgZ*0.5+0.5,0,1));
+      ctx.globalAlpha = 0.86*alpha; ctx.fill();
+      ctx.globalAlpha = 0.22*alpha; ctx.strokeStyle = tc.white; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (title) {
+      ctx.fillStyle = acc; ctx.font = '700 13px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(title, cxS, cyS + sc * 1.22); ctx.textAlign = 'left';
+    }
+  }
+
+  const mainCx = lerp(w*0.50, w*0.21, eT), mainCy = h*0.50;
+  const mainSc = lerp(Math.min(w,h)*0.30, Math.min(w,h)*0.20, eT);
+  const recEval = (u, v) => ((m2.active.f0?f0Val:0) + (m2.active.f1?fn.f1(u):0) + (m2.active.f2?fn.f2(v):0) + (m2.active.f12?fn.f12(u,v):0) - f0Val) * 0.36;
+  drawMini(mainCx, mainCy, mainSc, recEval,
+    offList.length === 0 ? 'Tüm Orkestra (Model Tahmini)' : `Eksik Ses (Hata: ${fmtTr(rmse, 2)})`,
+    offList.length === 0 ? tc.teal : tc.crimson, 1.0);
+
+  if (eT > 0.02) {
+    const cardW = w*0.265, cardH = h*0.41;
+    const cards = [
+      { key:'f0',  tx: w*0.425, ty: h*0.05, title:`🥁 f₀ Temel Ortalama (+${fmtTr(f0Val)})`, col: tc.gold },
+      { key:'f1',  tx: w*0.715, ty: h*0.05, title:'🎻 f₁(x₁) — 1. Özellik', col: tc.teal },
+      { key:'f2',  tx: w*0.425, ty: h*0.53, title:'🎹 f₂(x₂) — 2. Özellik', col: tc.indigo },
+      { key:'f12', tx: w*0.715, ty: h*0.53, title:'🎷 f₁₂(x₁,x₂) — Ortak Etkileşim', col: tc.orange },
+    ];
+    for (const c of cards) {
+      const cx0 = lerp(w*0.50 - cardW/2, c.tx, eT), cy0 = lerp(h*0.50 - cardH/2, c.ty, eT);
+      const isOn = m2.active[c.key], alpha = eT * (isOn ? 1.0 : 0.28);
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.fillStyle = tc.cardBg; ctx.strokeStyle = isOn ? c.col : tc.cardStroke; ctx.lineWidth = isOn ? 2 : 1;
+      ctx.beginPath(); ctx.roundRect(cx0, cy0, cardW, cardH, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.col; ctx.font = '700 12.5px Segoe UI, sans-serif';
+      ctx.fillText(c.title + (isOn ? '' : ' [SESSİZ]'), cx0 + 12, cy0 + 23);
+      const px = cx0+16, py = cy0+34, pw = cardW-32, ph = cardH-46;
+      if (c.key === 'f0') {
+        const my = py + ph*0.52;
+        ctx.fillStyle = 'rgba(250,204,21,0.16)'; ctx.fillRect(px, my-12, pw, 24);
+        ctx.strokeStyle = tc.gold; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px, my); ctx.lineTo(px+pw, my); ctx.stroke();
+        ctx.fillStyle = tc.text; ctx.font = '800 22px Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`+${fmtTr(f0Val, 2)}`, px + pw/2, my - 20);
+        ctx.fillStyle = tc.muted; ctx.font = '600 11.5px Segoe UI, sans-serif';
+        ctx.fillText('Herkes için ortak sabit başlangıç', px + pw/2, my + 32); ctx.textAlign = 'left';
+      } else if (c.key === 'f1' || c.key === 'f2') {
+        const zy = py + ph*0.55;
+        ctx.strokeStyle = tc.axis; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, zy); ctx.lineTo(px+pw, zy); ctx.stroke();
+        ctx.strokeStyle = c.col; ctx.lineWidth = 3; ctx.beginPath();
+        for (let k=0; k<=50; k++) {
+          const x = -1 + 2*k/50, yv = c.key==='f1'?fn.f1(x):fn.f2(x);
+          const sx = px+(k/50)*pw, sy = zy-(yv/1.8)*(ph*0.46);
+          if (k===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy);
+        }
+        ctx.stroke();
+      } else {
+        drawMini(cx0+cardW*0.52, cy0+cardH*0.60, Math.min(cardW,cardH)*0.29, (u,v)=>fn.f12(u,v)*0.55, '', tc.orange, alpha);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+// ============================================================================
+// MODÜL 3: YAPIŞIK ÖZELLİKLER & SAN FRANCISCO TEPESİ (BÖLÜM 22)
+// ============================================================================
+const m3 = {
+  rho: 0.0, targetRho: 0.0, sweeping: false, playing: true,
+  demoRunning: false, demoTimer: 0, demoStage: -1,
+  guidedStep: 1, scanT: 0.19,
+  basePts: (function() {
+    let s = 42;
+    const rand = () => { s = (s*1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+    const randn = () => Math.sqrt(-2*Math.log(Math.max(1e-6, rand()))) * Math.cos(2*Math.PI*rand());
+    return Array.from({length: 240}, () => ({ z1: clamp(randn()*0.65, -1.9, 1.9), z2: clamp(randn()*0.65, -1.9, 1.9) }));
+  })(),
+  sfScatter: (function() {
+    let s = 1337;
+    const rand = () => { s = (s*1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+    return Array.from({length: 160}, (_, i) => ({ lon: -124.2 + (i/159)*9.8, jitter: (rand()-0.5)*0.42 }));
+  })()
+};
+
+function m3UpdateGuide(ns) {
+  m3.guidedStep = ns;
+  document.getElementById('m3SweepBtn').classList.toggle('next-hint', ns === 1);
+  document.getElementById('m3SfFocusBtn').classList.toggle('next-hint', ns === 2 || ns === 3);
+  [1, 2, 3].forEach(s => {
+    const el = document.getElementById('m3s' + s);
+    el.classList.toggle('done', s < ns);
+    el.classList.toggle('active', s === ns);
+  });
+}
+
+function sfTreeHFD(lon) {
+  return clamp(-0.32*(lon+120) + 0.785*Math.exp(-Math.pow((lon+122.42)/0.34,2)) + 0.38*Math.exp(-Math.pow((lon+118.40)/0.45,2)), -1.75, 1.75);
+}
+function sfTreeSHAP(lon) {
+  return clamp(-0.22*(lon+120) + 0.380*Math.exp(-Math.pow((lon+122.42)/0.52,2)) + 0.20*Math.exp(-Math.pow((lon+118.40)/0.60,2)), -1.35, 1.35);
+}
+
+function m3SliderChanged() {
+  m3StopDemo(); m3.sweeping = false;
+  m3.targetRho = parseFloat(document.getElementById('slRho').value);
+  document.getElementById('valRho').textContent = fmtTr(m3.targetRho);
+}
+function m3SetRho(v) {
+  m3.sweeping = false; m3.targetRho = v;
+  document.getElementById('slRho').value = v;
+  document.getElementById('valRho').textContent = fmtTr(v);
+  if (v >= 0.85 && m3.guidedStep === 1) m3UpdateGuide(3);
+}
+function m3StartSweep() {
+  m3.sweeping = true; m3.targetRho = 0.0; m3.rho = 0.0;
+  document.getElementById('slRho').value = 0;
+  if (m3.guidedStep === 1) m3UpdateGuide(2);
+}
+function m3ToggleSfMode() {
+  document.getElementById('m3SfCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  m3.scanT = (-122.42 - (-124.3)) / 10.0;
+  m3UpdateGuide(4);
+}
+function m3TogglePlay() {
+  m3.playing = !m3.playing;
+  document.getElementById('m3PlayBtn').textContent = m3.playing ? '⏸ Duraklat' : '▶ Oynat';
+}
+function m3StopDemo() {
+  m3.demoRunning = false;
+  document.getElementById('m3DemoBtn').classList.remove('running');
+  document.getElementById('m3DemoBtn').textContent = '🎬 Otomatik Demo Turu';
+  document.getElementById('m3DemoCap').classList.remove('show');
+}
+function m3ToggleDemo() {
+  if (m3.demoRunning) { m3StopDemo(); return; }
+  m3.demoRunning = true; m3.demoTimer = 0; m3.demoStage = -1;
+  document.getElementById('m3DemoBtn').classList.add('running');
+  document.getElementById('m3DemoBtn').textContent = '⏹ Turu Durdur';
+  document.getElementById('m3DemoCap').classList.add('show');
+}
+function m3Reset() { m3StopDemo(); m3SetRho(0.0); m3UpdateGuide(1); }
+
+(function bindSFScrub() {
+  const cv = document.getElementById('canvasM3SF');
+  let down = false;
+  const setEv = e => { const r = cv.getBoundingClientRect(); m3.scanT = clamp((e.clientX - r.left - 56)/(r.width - 80), 0, 1); };
+  cv.addEventListener('pointerdown', e => { down = true; setEv(e); });
+  cv.addEventListener('pointermove', e => { if (down) setEv(e); });
+  window.addEventListener('pointerup', () => { down = false; });
+})();
+
+function renderM3(dt) {
+  if (m3.sweeping) {
+    m3.targetRho = Math.min(0.95, m3.targetRho + dt * 0.22);
+    document.getElementById('slRho').value = m3.targetRho.toFixed(2);
+    document.getElementById('valRho').textContent = fmtTr(m3.targetRho);
+    if (m3.targetRho >= 0.95) { m3.sweeping = false; if (m3.guidedStep === 2) m3UpdateGuide(3); }
+  }
+  if (m3.demoRunning) {
+    m3.demoTimer += dt;
+    const st = Math.floor(m3.demoTimer / 4.2) % 3;
+    const caps = [
+      'Adım 1/3: Özellikler bağımsız (ρ=0,00) — boş bölge yok, iki yöntem de doğru çalışıyor.',
+      'Adım 2/3: Özellikler yapıştı (ρ=0,92) — kırmızı boş köşeler açıldı, turuncu TreeSHAP saparken turkuaz TreeHFD tutundu!',
+      'Adım 3/3: Gerçek California verisi — San Francisco (−122,4°) tepesinde TreeHFD +0,785 ✔, TreeSHAP +0,380 (2× sönük)!'
+    ];
+    if (st !== m3.demoStage) {
+      m3.demoStage = st;
+      document.getElementById('m3DemoCapText').textContent = caps[st];
+      if (st === 0) m3SetRho(0.0);
+      else if (st === 1) m3SetRho(0.92);
+      else if (st === 2) { m3SetRho(0.92); m3.scanT = (-122.42 - (-124.3)) / 10.0; }
+    }
+  }
+  m3.rho = lerp(m3.rho, m3.targetRho, 0.14);
+  if (m3.playing && !(m3.demoRunning && m3.demoStage === 2)) m3.scanT = (m3.scanT + dt * 0.09) % 1.0;
+
+  const tc = getThemeColors(), rho = m3.rho;
+  const rmseHFD = 0.043 + 0.038 * Math.pow(rho/0.9, 1.8);
+  const rmseSHAP = 0.044 + 0.105 * Math.pow(rho/0.9, 1.5);
+  const extrapArea = Math.round(Math.pow(rho, 1.6) * 78);
+
+  document.getElementById('m3ExtrapPct').textContent = `Veride hiç olmayan bölge: ~%${extrapArea}`;
+  document.getElementById('m3RmseLbl').textContent = `TreeHFD hata: ${fmtTr(rmseHFD,3)} | TreeSHAP: ${fmtTr(rmseSHAP,3)}`;
+
+  const v3 = document.getElementById('m3Verdict');
+  const st3 = document.getElementById('m3Story');
+  if (rho < 0.25) {
+    v3.className = 'verdict-box good';
+    v3.innerHTML = 'Özellikler bağımsız ✔ — Hem TreeHFD hem TreeSHAP doğru eğriye yapışık';
+    st3.innerHTML = 'Veri kutunun her yerine yayılmış durumda. Kırmızı boş bölge olmadığı için eski yöntemler de yanılmıyor.';
+  } else if (rho < 0.70) {
+    v3.className = 'verdict-box warn';
+    v3.innerHTML = `Özellikler yapışıyor (ρ = ${fmtTr(rho)}) — Turuncu çizgi sapmaya başladı!`;
+    st3.innerHTML = 'Noktalar köşegende toplanırken köşeler boşalıyor. Klasik yöntemler bu boş bölgelere bakmaya başladığı için hata artıyor.';
+  } else {
+    v3.className = 'verdict-box bad';
+    v3.innerHTML = 'TreeHFD: Gerçek eğriye yapışık ✔ &nbsp;/&nbsp; PDP &amp; TreeSHAP: Sapıyor ✖';
+    st3.innerHTML = `Boy ve kilo gibi çok yapışık veride (ρ = ${fmtTr(rho)}) alanın ~%${extrapArea}'i boş kalıyor! <strong>TreeHFD</strong> doğru çizgiyi korurken <strong>TreeSHAP</strong> bulutlaşıp sapıyor.`;
+  }
+
+  // 1. Left: 2D Data Cloud
+  const c1 = setupCanvas(document.getElementById('canvasM3Cloud'));
+  const ctx1 = c1.ctx, w1 = c1.w, h1 = c1.h;
+  ctx1.clearRect(0, 0, w1, h1);
+  const pad1 = 34, pw1 = w1 - pad1*2, ph1 = h1 - pad1*2;
+  const toX1 = v => pad1 + ((v+2.2)/4.4)*pw1, toY1 = v => pad1 + ph1 - ((v+2.2)/4.4)*ph1;
+
+  if (rho > 0.12) {
+    const eA = clamp((rho - 0.12)/0.83, 0, 1), sh = eA * 0.72;
+    ctx1.save();
+    ctx1.beginPath();
+    ctx1.moveTo(pad1, pad1); ctx1.lineTo(pad1+pw1*sh, pad1); ctx1.lineTo(pad1, pad1+ph1*sh); ctx1.closePath();
+    ctx1.moveTo(pad1+pw1, pad1+ph1); ctx1.lineTo(pad1+pw1*(1-sh), pad1+ph1); ctx1.lineTo(pad1+pw1, pad1+ph1*(1-sh)); ctx1.closePath();
+    ctx1.fillStyle = `rgba(244,63,94,${0.14 + 0.18*eA})`; ctx1.fill();
+    ctx1.clip();
+    ctx1.strokeStyle = `rgba(244,63,94,${0.36*eA})`; ctx1.lineWidth = 1.4;
+    for (let k = -h1; k < w1+h1; k += 14) { ctx1.beginPath(); ctx1.moveTo(k,0); ctx1.lineTo(k+h1,h1); ctx1.stroke(); }
+    ctx1.restore();
+    if (eA > 0.35) {
+      ctx1.fillStyle = tc.crimson; ctx1.font = '800 11px Segoe UI, sans-serif';
+      ctx1.fillText('⚠ VERİDE HİÇ OLMAYAN', pad1+8, pad1+18);
+      ctx1.fillText('BÖLGE', pad1+8, pad1+32);
+    }
+  }
+  ctx1.strokeStyle = tc.axis; ctx1.lineWidth = 1; ctx1.strokeRect(pad1, pad1, pw1, ph1);
+  const sC = Math.sqrt(Math.max(0.001, 1 - rho*rho));
+  for (const pt of m3.basePts) {
+    const sx = clamp(toX1(pt.z1), pad1+3, pad1+pw1-3), sy = clamp(toY1(rho*pt.z1 + sC*pt.z2), pad1+3, pad1+ph1-3);
+    ctx1.beginPath(); ctx1.arc(sx, sy, 3.0, 0, Math.PI*2);
+    ctx1.fillStyle = tc.teal; ctx1.globalAlpha = 0.82; ctx1.fill();
+  }
+  ctx1.globalAlpha = 1;
+  ctx1.fillStyle = tc.muted; ctx1.font = '700 11.5px Segoe UI, sans-serif';
+  ctx1.fillText('Boy (X₁)', pad1+pw1-44, pad1+ph1+18);
+  ctx1.fillText('Kilo (X₂)', pad1-28, pad1-8);
+
+  // 2. Right: Curve Race
+  const c2 = setupCanvas(document.getElementById('canvasM3Curves'));
+  const ctx2 = c2.ctx, w2 = c2.w, h2 = c2.h;
+  ctx2.clearRect(0, 0, w2, h2);
+  const pL=42, pR=18, pT=28, pB=30, cw2=w2-pL-pR, ch2=h2-pT-pB;
+  const xPx = x => pL + ((x+2)/4)*cw2, yPx = y => pT + ch2 - ((y+1.8)/3.6)*ch2;
+
+  ctx2.strokeStyle = tc.grid;
+  for (let g=-1.5; g<=1.5; g+=0.75) { ctx2.beginPath(); ctx2.moveTo(pL,yPx(g)); ctx2.lineTo(pL+cw2,yPx(g)); ctx2.stroke(); }
+  ctx2.strokeStyle = tc.axis; ctx2.beginPath(); ctx2.moveTo(pL,yPx(0)); ctx2.lineTo(pL+cw2,yPx(0)); ctx2.stroke();
+
+  if (rho > 0.05) {
+    for (let i=0; i<90; i++) {
+      const x = -1.9 + (i/89)*3.8;
+      const yv = Math.sin(x*1.45) + 0.55*rho*x + 0.18*rho*rho*(x*x-1) + Math.sin(i*19.3)*0.42*rho;
+      ctx2.beginPath(); ctx2.arc(xPx(x), clamp(yPx(yv), pT, pT+ch2), 2.7, 0, Math.PI*2);
+      ctx2.fillStyle = tc.orange; ctx2.globalAlpha = 0.28*rho; ctx2.fill();
+    }
+    ctx2.globalAlpha = 1;
+  }
+
+  // True dashed
+  ctx2.save(); ctx2.strokeStyle = tc.white; ctx2.lineWidth = 2; ctx2.setLineDash([6,5]); ctx2.beginPath();
+  for (let k=0; k<=80; k++) { const x=-2+4*k/80; if(k===0) ctx2.moveTo(xPx(x),yPx(Math.sin(x*1.45))); else ctx2.lineTo(xPx(x),yPx(Math.sin(x*1.45))); }
+  ctx2.stroke(); ctx2.restore();
+
+  // PDP / TreeSHAP orange
+  ctx2.strokeStyle = tc.orange; ctx2.lineWidth = 2.8; ctx2.beginPath();
+  for (let k=0; k<=80; k++) { const x=-2+4*k/80, y=Math.sin(x*1.45)+0.55*rho*x+0.16*rho*rho*(x*x-1); if(k===0) ctx2.moveTo(xPx(x),clamp(yPx(y),pT,pT+ch2)); else ctx2.lineTo(xPx(x),clamp(yPx(y),pT,pT+ch2)); }
+  ctx2.stroke();
+
+  // TreeHFD teal
+  ctx2.strokeStyle = tc.teal; ctx2.lineWidth = 3.2; ctx2.beginPath();
+  for (let k=0; k<=80; k++) { const x=-2+4*k/80, y=Math.sin(x*1.45)+0.05*rho*Math.cos(x*2.2); if(k===0) ctx2.moveTo(xPx(x),yPx(y)); else ctx2.lineTo(xPx(x),yPx(y)); }
+  ctx2.stroke();
+
+  ctx2.font = '700 11.5px Segoe UI, sans-serif';
+  ctx2.fillStyle = tc.white;  ctx2.fillText('--- Gerçek', pL+8, pT-8);
+  ctx2.fillStyle = tc.teal;   ctx2.fillText('━━ TreeHFD ✔', pL+105, pT-8);
+  ctx2.fillStyle = tc.orange; ctx2.fillText('━━ TreeSHAP / PDP', pL+235, pT-8);
+
+  // 3. Bottom: San Francisco Scanner
+  const c3 = setupCanvas(document.getElementById('canvasM3SF'));
+  const ctx3 = c3.ctx, w3 = c3.w, h3 = c3.h;
+  ctx3.clearRect(0, 0, w3, h3);
+  const sL=54, sR=22, sT=22, sB=28, sw=w3-sL-sR, sh=h3-sT-sB;
+  const lonX = lon => sL + ((lon+124.3)/10)*sw, effY = v => sT + sh - ((v+1.85)/3.7)*sh;
+
+  const sfX = lonX(-122.42);
+  ctx3.fillStyle = 'rgba(250,204,21,0.12)';
+  ctx3.fillRect(lonX(-122.70), sT, lonX(-122.15)-lonX(-122.70), sh);
+  ctx3.strokeStyle = tc.gold; ctx3.lineWidth = 1.2; ctx3.setLineDash([4,4]);
+  ctx3.beginPath(); ctx3.moveTo(sfX, sT); ctx3.lineTo(sfX, sT+sh); ctx3.stroke(); ctx3.setLineDash([]);
+  ctx3.fillStyle = tc.gold; ctx3.font = '700 11.5px Segoe UI, sans-serif';
+  ctx3.fillText('SF Körfezi (−122,4°)', sfX+6, sT+14);
+
+  ctx3.strokeStyle = tc.axis; ctx3.beginPath(); ctx3.moveTo(sL, effY(0)); ctx3.lineTo(sL+sw, effY(0)); ctx3.stroke();
+
+  const scanLon = -124.3 + m3.scanT * 10;
+  for (const pt of m3.sfScatter) {
+    ctx3.beginPath(); ctx3.arc(lonX(pt.lon), effY(sfTreeSHAP(pt.lon)+pt.jitter), 2.6, 0, Math.PI*2);
+    ctx3.fillStyle = tc.orange; ctx3.globalAlpha = pt.lon <= scanLon ? 0.55 : 0.16; ctx3.fill();
+  }
+  ctx3.globalAlpha = 1;
+
+  ctx3.strokeStyle = tc.orange; ctx3.lineWidth = 2.2; ctx3.beginPath();
+  for (let k=0; k<=120; k++) { const lon=-124.3+(k/120)*10; if(k===0) ctx3.moveTo(lonX(lon),effY(sfTreeSHAP(lon))); else ctx3.lineTo(lonX(lon),effY(sfTreeSHAP(lon))); }
+  ctx3.stroke();
+
+  ctx3.strokeStyle = tc.teal; ctx3.lineWidth = 3.2; ctx3.beginPath();
+  for (let k=0; k<=120; k++) { const lon=-124.3+(k/120)*10; if(k===0) ctx3.moveTo(lonX(lon),effY(sfTreeHFD(lon))); else ctx3.lineTo(lonX(lon),effY(sfTreeHFD(lon))); }
+  ctx3.stroke();
+
+  const scanX = lonX(scanLon), vH = sfTreeHFD(scanLon), vS = sfTreeSHAP(scanLon);
+  ctx3.strokeStyle = tc.white; ctx3.lineWidth = 1.5;
+  ctx3.beginPath(); ctx3.moveTo(scanX, sT); ctx3.lineTo(scanX, sT+sh); ctx3.stroke();
+  ctx3.beginPath(); ctx3.arc(scanX, effY(vH), 6, 0, Math.PI*2); ctx3.fillStyle = tc.teal; ctx3.fill();
+  ctx3.beginPath(); ctx3.arc(scanX, effY(vS), 5.5, 0, Math.PI*2); ctx3.fillStyle = tc.orange; ctx3.fill();
+
+  ctx3.fillStyle = tc.muted; ctx3.font = '11px Consolas, monospace';
+  [-124,-122,-120,-118,-116,-114].forEach(lon => ctx3.fillText(lon+'°', lonX(lon)-14, sT+sh+18));
+
+  document.getElementById('m3ScanCursor').textContent =
+    `Boylam: ${fmtTr(scanLon,1)}° | TreeHFD: ${vH>=0?'+':''}${fmtTr(vH)} vs TreeSHAP: ${vS>=0?'+':''}${fmtTr(vS)}  (SF Sıçrama: +0,785 vs +0,380)`;
+}
+
+// ============================================================================
+// 60 FPS MAIN LOOP
+// ============================================================================
+let lastTs = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now; globalTime += dt;
+  if (activeModule === 1) renderM1(dt);
+  else if (activeModule === 2) renderM2(dt);
+  else if (activeModule === 3) renderM3(dt);
+  requestAnimationFrame(tick);
+}
+m1UpdateLabels();
+// Optional URL hash shortcuts for direct module deep-links (#m1-trap, #m2-split, #m3-corr)
+(function applyHashView() {
+  const h = window.location.hash;
+  if (!h) return;
+  closeWelcome();
+  document.querySelectorAll('.module').forEach(m => { m.style.animation = 'none'; m.style.opacity = '1'; });
+  if (h === '#m1-trap') {
+    switchModule(1); m1Preset('trap', 2);
+    m1.a = m1.targetA; m1.b = m1.targetB; m1.c = m1.targetC; m1.hDisp = 1.0; m1.hStarDisp = 0.01;
+  } else if (h === '#m2-split') {
+    switchModule(2); m2ToggleSplit(); m2.splitT = 1.0; m2.targetSplitT = 1.0;
+  } else if (h === '#m3-corr') {
+    switchModule(3); m3SetRho(0.90); m3.rho = 0.90; m3.scanT = (-122.42 - (-124.3)) / 10.0;
+  }
+})();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
