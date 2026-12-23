@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAI Laboratuvarı · Bölüm 27</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#0f766e}
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#0f172a,#134e4a);color:#fff;padding:30px 20px}
+.wrap{max-width:1080px;margin:0 auto}h1{margin:0;font-size:28px}header p{margin:4px 0 0;color:#cbd5e1}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+nav button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button,.file{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 14px system-ui;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff}button:disabled{opacity:.5;cursor:wait}
+section{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:24px}section.on{display:block}
+h2{margin:0 0 6px;font-size:20px}.mut{color:var(--mut);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+figure{margin:0}figure canvas{width:100%;border-radius:12px;border:1px solid var(--line);image-rendering:auto}
+figcaption{font-size:13px;color:var(--mut);text-align:center}
+#box{width:336px;max-width:100%;touch-action:none;cursor:crosshair;border-radius:12px;background:#e2e8f0}
+#status{padding:10px 14px;border-radius:10px;background:#ecfdf5;border:1px solid #99f6e4;margin-top:16px}
+.bar{height:8px;background:var(--acc);border-radius:4px}
+.book img{max-width:100%;max-height:380px;background:#fff}.book figure{margin-bottom:28px}
+select,input[type=number]{padding:7px;border:1px solid var(--line);border-radius:8px}
+.file input{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>XAI Laboratuvarı · Bölüm 27</h1>
+<p>Molnar, <i>Interpretable Machine Learning</i> · Bölüm 27: Öğrenilen Özellikler (Learned Features)</p>
+<p>Mevhibe Begüm Şanlı · 20259348001</p>
+</div></header>
+<main class="wrap" style="padding:0 16px">
+<div id="status">Model yükleniyor…</div>
+<p class="mut">Tüm hesaplar tarayıcınızda yapılır; yüklediğiniz görsel hiçbir yere gönderilmez. Canlı model <b>MobileNet v1 (α=0.25, ImageNet, TensorFlow.js)</b>: kitaptaki VGG-16 ve Inception V1'den küçüktür, sonuçlar kitaptakilerle aynı olmaz.</p>
+<div class="row"><label class="file">Görsel yükle<input id="file" type="file" accept="image/*"></label><span id="fname" class="mut">Henüz görsel yok</span></div>
+<nav>
+<button data-t="t27a" class="on">Ağ diseksiyonu</button>
+<button data-t="t27b">Özellik görselleştirme</button>
+</nav>
+
+
+<section id="t27a" class="on">
+<h2>Ağ diseksiyonu: hangi kanal bu bölgeyi buluyor?</h2>
+<p class="mut">Görselde fareyle bir kavramın (ör. köpek burnu) etrafına kutu çizin. Katmandaki tüm kanallar taranır ve gerçek IoU hesaplanır. Basitleştirilmiş sürümdür: Broden veri seti yerine sizin kutunuz kullanılır, eşik yalnızca bu görselden hesaplanır.</p>
+<canvas id="box" width="224" height="224"></canvas>
+<div class="row">
+<label>Katman <select id="dl"></select></label>
+<label>Eşik kantili <input id="q" type="number" value="0.90" min="0.8" max="0.995" step="0.005"></label>
+<button id="run27" class="need">Kanalları tara</button>
+</div>
+<p id="dinfo"></p><div class="grid" id="dgrid"></div>
+</section>
+
+<section id="t27b">
+<h2>Özellik görselleştirme</h2>
+<p class="mut">Rastgele gürültüden başlayıp seçilen kanalın aktivasyonunu artıran (veya azaltan) görüntü aranır.</p>
+<div class="row">
+<label>Katman <select id="fl"></select></label>
+<label>Kanal <input id="ch" type="number" value="5" min="0"></label>
+<label><input id="neg" type="checkbox"> Negatif yön</label>
+<button id="runf" class="need">Görselleştir</button>
+</div>
+<div class="grid"><figure><canvas id="fv" width="128" height="128"></canvas><figcaption id="fvcap"></figcaption></figure></div>
+<h2 style="margin-top:20px">İlk katman filtreleri</h2>
+<div id="filters" class="row"></div>
+</section>
+
+</main>
+<script>
+const CLASSES=["tench", "goldfish", "great white shark", "tiger shark", "hammerhead", "electric ray", "stingray", "cock", "hen", "ostrich", "brambling", "goldfinch", "house finch", "junco", "indigo bunting", "robin", "bulbul", "jay", "magpie", "chickadee", "water ouzel", "kite", "bald eagle", "vulture", "great grey owl", "European fire salamander", "common newt", "eft", "spotted salamander", "axolotl", "bullfrog", "tree frog", "tailed frog", "loggerhead", "leatherback turtle", "mud turtle", "terrapin", "box turtle", "banded gecko", "common iguana", "American chameleon", "whiptail", "agama", "frilled lizard", "alligator lizard", "Gila monster", "green lizard", "African chameleon", "Komodo dragon", "African crocodile", "American alligator", "triceratops", "thunder snake", "ringneck snake", "hognose snake", "green snake", "king snake", "garter snake", "water snake", "vine snake", "night snake", "boa constrictor", "rock python", "Indian cobra", "green mamba", "sea snake", "horned viper", "diamondback", "sidewinder", "trilobite", "harvestman", "scorpion", "black and gold garden spider", "barn spider", "garden spider", "black widow", "tarantula", "wolf spider", "tick", "centipede", "black grouse", "ptarmigan", "ruffed grouse", "prairie chicken", "peacock", "quail", "partridge", "African grey", "macaw", "sulphur-crested cockatoo", "lorikeet", "coucal", "bee eater", "hornbill", "hummingbird", "jacamar", "toucan", "drake", "red-breasted merganser", "goose", "black swan", "tusker", "echidna", "platypus", "wallaby", "koala", "wombat", "jellyfish", "sea anemone", "brain coral", "flatworm", "nematode", "conch", "snail", "slug", "sea slug", "chiton", "chambered nautilus", "Dungeness crab", "rock crab", "fiddler crab", "king crab", "American lobster", "spiny lobster", "crayfish", "hermit crab", "isopod", "white stork", "black stork", "spoonbill", "flamingo", "little blue heron", "American egret", "bittern", "crane bird", "limpkin", "European gallinule", "American coot", "bustard", "ruddy turnstone", "red-backed sandpiper", "redshank", "dowitcher", "oystercatcher", "pelican", "king penguin", "albatross", "grey whale", "killer whale", "dugong", "sea lion", "Chihuahua", "Japanese spaniel", "Maltese dog", "Pekinese", "Shih-Tzu", "Blenheim spaniel", "papillon", "toy terrier", "Rhodesian ridgeback", "Afghan hound", "basset", "beagle", "bloodhound", "bluetick", "black-and-tan coonhound", "Walker hound", "English foxhound", "redbone", "borzoi", "Irish wolfhound", "Italian greyhound", "whippet", "Ibizan hound", "Norwegian elkhound", "otterhound", "Saluki", "Scottish deerhound", "Weimaraner", "Staffordshire bullterrier", "American Staffordshire terrier", "Bedlington terrier", "Border terrier", "Kerry blue terrier", "Irish terrier", "Norfolk terrier", "Norwich terrier", "Yorkshire terrier", "wire-haired fox terrier", "Lakeland terrier", "Sealyham terrier", "Airedale", "cairn", "Australian terrier", "Dandie Dinmont", "Boston bull", "miniature schnauzer", "giant schnauzer", "standard schnauzer", "Scotch terrier", "Tibetan terrier", "silky terrier", "soft-coated wheaten terrier", "West Highland white terrier", "Lhasa", "flat-coated retriever", "curly-coated retriever", "golden retriever", "Labrador retriever", "Chesapeake Bay retriever", "German short-haired pointer", "vizsla", "English setter", "Irish setter", "Gordon setter", "Brittany spaniel", "clumber", "English springer", "Welsh springer spaniel", "cocker spaniel", "Sussex spaniel", "Irish water spaniel", "kuvasz", "schipperke", "groenendael", "malinois", "briard", "kelpie", "komondor", "Old English sheepdog", "Shetland sheepdog", "collie", "Border collie", "Bouvier des Flandres", "Rottweiler", "German shepherd", "Doberman", "miniature pinscher", "Greater Swiss Mountain dog", "Bernese mountain dog", "Appenzeller", "EntleBucher", "boxer", "bull mastiff", "Tibetan mastiff", "French bulldog", "Great Dane", "Saint Bernard", "Eskimo dog", "malamute", "Siberian husky", "dalmatian", "affenpinscher", "basenji", "pug", "Leonberg", "Newfoundland", "Great Pyrenees", "Samoyed", "Pomeranian", "chow", "keeshond", "Brabancon griffon", "Pembroke", "Cardigan", "toy poodle", "miniature poodle", "standard poodle", "Mexican hairless", "timber wolf", "white wolf", "red wolf", "coyote", "dingo", "dhole", "African hunting dog", "hyena", "red fox", "kit fox", "Arctic fox", "grey fox", "tabby", "tiger cat", "Persian cat", "Siamese cat", "Egyptian cat", "cougar", "lynx", "leopard", "snow leopard", "jaguar", "lion", "tiger", "cheetah", "brown bear", "American black bear", "ice bear", "sloth bear", "mongoose", "meerkat", "tiger beetle", "ladybug", "ground beetle", "long-horned beetle", "leaf beetle", "dung beetle", "rhinoceros beetle", "weevil", "fly", "bee", "ant", "grasshopper", "cricket", "walking stick", "cockroach", "mantis", "cicada", "leafhopper", "lacewing", "dragonfly", "damselfly", "admiral", "ringlet", "monarch", "cabbage butterfly", "sulphur butterfly", "lycaenid", "starfish", "sea urchin", "sea cucumber", "wood rabbit", "hare", "Angora", "hamster", "porcupine", "fox squirrel", "marmot", "beaver", "guinea pig", "sorrel", "zebra", "hog", "wild boar", "warthog", "hippopotamus", "ox", "water buffalo", "bison", "ram", "bighorn", "ibex", "hartebeest", "impala", "gazelle", "Arabian camel", "llama", "weasel", "mink", "polecat", "black-footed ferret", "otter", "skunk", "badger", "armadillo", "three-toed sloth", "orangutan", "gorilla", "chimpanzee", "gibbon", "siamang", "guenon", "patas", "baboon", "macaque", "langur", "colobus", "proboscis monkey", "marmoset", "capuchin", "howler monkey", "titi", "spider monkey", "squirrel monkey", "Madagascar cat", "indri", "Indian elephant", "African elephant", "lesser panda", "giant panda", "barracouta", "eel", "coho", "rock beauty", "anemone fish", "sturgeon", "gar", "lionfish", "puffer", "abacus", "abaya", "academic gown", "accordion", "acoustic guitar", "aircraft carrier", "airliner", "airship", "altar", "ambulance", "amphibian", "analog clock", "apiary", "apron", "ashcan", "assault rifle", "backpack", "bakery", "balance beam", "balloon", "ballpoint", "Band Aid", "banjo", "bannister", "barbell", "barber chair", "barbershop", "barn", "barometer", "barrel", "barrow", "baseball", "basketball", "bassinet", "bassoon", "bathing cap", "bath towel", "bathtub", "beach wagon", "beacon", "beaker", "bearskin", "beer bottle", "beer glass", "bell cote", "bib", "bicycle-built-for-two", "bikini", "binder", "binoculars", "birdhouse", "boathouse", "bobsled", "bolo tie", "bonnet", "bookcase", "bookshop", "bottlecap", "bow", "bow tie", "brass", "brassiere", "breakwater", "breastplate", "broom", "bucket", "buckle", "bulletproof vest", "bullet train", "butcher shop", "cab", "caldron", "candle", "cannon", "canoe", "can opener", "cardigan", "car mirror", "carousel", "carpenter's kit", "carton", "car wheel", "cash machine", "cassette", "cassette player", "castle", "catamaran", "CD player", "cello", "cellular telephone", "chain", "chainlink fence", "chain mail", "chain saw", "chest", "chiffonier", "chime", "china cabinet", "Christmas stocking", "church", "cinema", "cleaver", "cliff dwelling", "cloak", "clog", "cocktail shaker", "coffee mug", "coffeepot", "coil", "combination lock", "computer keyboard", "confectionery", "container ship", "convertible", "corkscrew", "cornet", "cowboy boot", "cowboy hat", "cradle", "crane", "crash helmet", "crate", "crib", "Crock Pot", "croquet ball", "crutch", "cuirass", "dam", "desk", "desktop computer", "dial telephone", "diaper", "digital clock", "digital watch", "dining table", "dishrag", "dishwasher", "disk brake", "dock", "dogsled", "dome", "doormat", "drilling platform", "drum", "drumstick", "dumbbell", "Dutch oven", "electric fan", "electric guitar", "electric locomotive", "entertainment center", "envelope", "espresso maker", "face powder", "feather boa", "file", "fireboat", "fire engine", "fire screen", "flagpole", "flute", "folding chair", "football helmet", "forklift", "fountain", "fountain pen", "four-poster", "freight car", "French horn", "frying pan", "fur coat", "garbage truck", "gasmask", "gas pump", "goblet", "go-kart", "golf ball", "golfcart", "gondola", "gong", "gown", "grand piano", "greenhouse", "grille", "grocery store", "guillotine", "hair slide", "hair spray", "half track", "hammer", "hamper", "hand blower", "hand-held computer", "handkerchief", "hard disc", "harmonica", "harp", "harvester", "hatchet", "holster", "home theater", "honeycomb", "hook", "hoopskirt", "horizontal bar", "horse cart", "hourglass", "iPod", "iron", "jack-o'-lantern", "jean", "jeep", "jersey", "jigsaw puzzle", "jinrikisha", "joystick", "kimono", "knee pad", "knot", "lab coat", "ladle", "lampshade", "laptop", "lawn mower", "lens cap", "letter opener", "library", "lifeboat", "lighter", "limousine", "liner", "lipstick", "Loafer", "lotion", "loudspeaker", "loupe", "lumbermill", "magnetic compass", "mailbag", "mailbox", "maillot", "maillot tank suit", "manhole cover", "maraca", "marimba", "mask", "matchstick", "maypole", "maze", "measuring cup", "medicine chest", "megalith", "microphone", "microwave", "military uniform", "milk can", "minibus", "miniskirt", "minivan", "missile", "mitten", "mixing bowl", "mobile home", "Model T", "modem", "monastery", "monitor", "moped", "mortar", "mortarboard", "mosque", "mosquito net", "motor scooter", "mountain bike", "mountain tent", "mouse", "mousetrap", "moving van", "muzzle", "nail", "neck brace", "necklace", "nipple", "notebook", "obelisk", "oboe", "ocarina", "odometer", "oil filter", "organ", "oscilloscope", "overskirt", "oxcart", "oxygen mask", "packet", "paddle", "paddlewheel", "padlock", "paintbrush", "pajama", "palace", "panpipe", "paper towel", "parachute", "parallel bars", "park bench", "parking meter", "passenger car", "patio", "pay-phone", "pedestal", "pencil box", "pencil sharpener", "perfume", "Petri dish", "photocopier", "pick", "pickelhaube", "picket fence", "pickup", "pier", "piggy bank", "pill bottle", "pillow", "ping-pong ball", "pinwheel", "pirate", "pitcher", "plane", "planetarium", "plastic bag", "plate rack", "plow", "plunger", "Polaroid camera", "pole", "police van", "poncho", "pool table", "pop bottle", "pot", "potter's wheel", "power drill", "prayer rug", "printer", "prison", "projectile", "projector", "puck", "punching bag", "purse", "quill", "quilt", "racer", "racket", "radiator", "radio", "radio telescope", "rain barrel", "recreational vehicle", "reel", "reflex camera", "refrigerator", "remote control", "restaurant", "revolver", "rifle", "rocking chair", "rotisserie", "rubber eraser", "rugby ball", "rule", "running shoe", "safe", "safety pin", "saltshaker", "sandal", "sarong", "sax", "scabbard", "scale", "school bus", "schooner", "scoreboard", "screen", "screw", "screwdriver", "seat belt", "sewing machine", "shield", "shoe shop", "shoji", "shopping basket", "shopping cart", "shovel", "shower cap", "shower curtain", "ski", "ski mask", "sleeping bag", "slide rule", "sliding door", "slot", "snorkel", "snowmobile", "snowplow", "soap dispenser", "soccer ball", "sock", "solar dish", "sombrero", "soup bowl", "space bar", "space heater", "space shuttle", "spatula", "speedboat", "spider web", "spindle", "sports car", "spotlight", "stage", "steam locomotive", "steel arch bridge", "steel drum", "stethoscope", "stole", "stone wall", "stopwatch", "stove", "strainer", "streetcar", "stretcher", "studio couch", "stupa", "submarine", "suit", "sundial", "sunglass", "sunglasses", "sunscreen", "suspension bridge", "swab", "sweatshirt", "swimming trunks", "swing", "switch", "syringe", "table lamp", "tank", "tape player", "teapot", "teddy", "television", "tennis ball", "thatch", "theater curtain", "thimble", "thresher", "throne", "tile roof", "toaster", "tobacco shop", "toilet seat", "torch", "totem pole", "tow truck", "toyshop", "tractor", "trailer truck", "tray", "trench coat", "tricycle", "trimaran", "tripod", "triumphal arch", "trolleybus", "trombone", "tub", "turnstile", "typewriter keyboard", "umbrella", "unicycle", "upright", "vacuum", "vase", "vault", "velvet", "vending machine", "vestment", "viaduct", "violin", "volleyball", "waffle iron", "wall clock", "wallet", "wardrobe", "warplane", "washbasin", "washer", "water bottle", "water jug", "water tower", "whiskey jug", "whistle", "wig", "window screen", "window shade", "Windsor tie", "wine bottle", "wing", "wok", "wooden spoon", "wool", "worm fence", "wreck", "yawl", "yurt", "web site", "comic book", "crossword puzzle", "street sign", "traffic light", "book jacket", "menu", "plate", "guacamole", "consomme", "hot pot", "trifle", "ice cream", "ice lolly", "French loaf", "bagel", "pretzel", "cheeseburger", "hotdog", "mashed potato", "head cabbage", "broccoli", "cauliflower", "zucchini", "spaghetti squash", "acorn squash", "butternut squash", "cucumber", "artichoke", "bell pepper", "cardoon", "mushroom", "Granny Smith", "strawberry", "orange", "lemon", "fig", "pineapple", "banana", "jackfruit", "custard apple", "pomegranate", "hay", "carbonara", "chocolate sauce", "dough", "meat loaf", "pizza", "potpie", "burrito", "red wine", "espresso", "cup", "eggnog", "alp", "bubble", "cliff", "coral reef", "geyser", "lakeside", "promontory", "sandbar", "seashore", "valley", "volcano", "ballplayer", "groom", "scuba diver", "rapeseed", "daisy", "yellow lady's slipper", "corn", "acorn", "hip", "buckeye", "coral fungus", "agaric", "gyromitra", "stinkhorn", "earthstar", "hen-of-the-woods", "bolete", "ear", "toilet tissue"];
+const MODEL_URL='https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.25_224/model.json';
+const $=id=>document.getElementById(id)||{style:{},classList:{add(){},remove(){}},add(){},append(){},getContext(){return{}},dispose(){}};
+let model,layers,X=null,box=null;
+
+const idx=name=>layers.findIndex(l=>l.name===name);
+const run=(x,from,to)=>{for(let i=from;i<=to;i++)x=layers[i].apply(x);return x};
+const logits=x=>run(x,0,idx('conv_preds')).reshape([x.shape[0],-1]);
+const say=t=>$('status').textContent=t;
+const busy=b=>document.querySelectorAll('.need').forEach(e=>e.disabled=b);
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.t).classList.add('on')});
+
+
+async function init(){
+  try{
+    model=await tf.loadLayersModel(MODEL_URL);
+    layers=model.layers.filter(l=>l.getClassName()!=='InputLayer');
+    for(let i=1;i<=13;i++)for(const s of ['dl','fl'])$(s).add(new Option(`conv_pw_${i}`,`conv_pw_${i}_relu`));
+    $('dl').value='conv_pw_11_relu';$('fl').value='conv_pw_7_relu';
+    drawFilters();say('Model hazır. Bir görsel yükleyin.');busy(false);
+  }catch(e){say('Model yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yenileyin. ('+e.message+')')}
+}
+busy(true);init();
+
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image();
+  im.onload=()=>{
+    const s=Math.min(im.width,im.height);
+    for(const id of ['c0','box'])$(id).getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,224,224);
+    if(X)X.dispose();
+    X=tf.tidy(()=>tf.browser.fromPixels($('c0')).toFloat().div(127.5).sub(1).expandDims(0));
+    box=null;$('fname').textContent=f.name;$('preds').innerHTML='';$('dgrid').innerHTML='';$('dinfo').textContent='';
+    for(const id of ['c1','c2','c3'])$(id).getContext('2d').clearRect(0,0,224,224);
+    URL.revokeObjectURL(im.src);
+  };
+  im.onerror=()=>say('Bu dosya görsel olarak açılamadı.');
+  im.src=URL.createObjectURL(f);
+};
+const needImage=()=>{if(!X){say('Önce bir görsel yükleyin.');return false}return true};
+
+function paint(canvas,fn){const c=canvas.getContext('2d'),d=c.createImageData(canvas.width,canvas.height);
+  for(let i=0;i<canvas.width*canvas.height;i++){const [r,g,b]=fn(i);d.data.set([r,g,b,255],i*4)}c.putImageData(d,0,0)}
+function showGrad(canvas,g){
+  const a=g.dataSync(),m=new Float32Array(224*224);
+  for(let i=0;i<m.length;i++)m[i]=Math.abs(a[3*i])+Math.abs(a[3*i+1])+Math.abs(a[3*i+2]);
+  const top=m.slice().sort()[Math.floor(m.length*.99)]||1e-8;
+  paint(canvas,i=>{const v=Math.min(255,255*m[i]/top);return [v,v,v]});
+}
+
+$('run28').onclick=async()=>{
+  if(!needImage())return;busy(true);
+  try{
+    const probs=tf.tidy(()=>tf.softmax(logits(X)).dataSync());
+    const order=[...probs.keys()].sort((a,b)=>probs[b]-probs[a]).slice(0,5),t=order[0];
+    $('preds').innerHTML=`<p>Açıklanan sınıf: <b>${CLASSES[t]}</b></p>`+order.map(i=>`<div class="mut">${CLASSES[i]} %${(100*probs[i]).toFixed(1)}<div class="bar" style="width:${Math.max(1,100*probs[i])}%"></div></div>`).join('')+'<br>';
+    const grad=tf.grad(x=>logits(x).gather([t],1).sum());
+    const v=grad(X);showGrad($('c1'),v);v.dispose();
+    const n=Math.max(1,+$('n').value||25),sigma=(+$('noise').value||0)/100*2; // piksel aralığı [-1,1]
+    let sum=tf.zerosLike(X);
+    for(let i=0;i<n;i++){
+      const next=tf.tidy(()=>sum.add(grad(X.add(tf.randomNormal(X.shape,0,sigma)))));
+      sum.dispose();sum=next;say(`SmoothGrad ${i+1}/${n}`);await tf.nextFrame();
+    }
+    showGrad($('c2'),sum);sum.dispose();
+    const cam=tf.tidy(()=>{
+      const k=idx('conv_pw_13_relu'),A=run(X,0,k);
+      const head=a=>run(a,k+1,idx('conv_preds')).reshape([1,-1]).gather([t],1).sum();
+      const w=tf.grad(head)(A).mean([1,2],true);
+      const c=A.mul(w).sum(3,true).relu();
+      return tf.image.resizeBilinear(c.div(c.max().add(1e-8)),[224,224]);
+    });
+    const h=cam.dataSync();cam.dispose();
+    const base=$('c0').getContext('2d').getImageData(0,0,224,224).data;
+    const jet=v=>[1.5-Math.abs(4*v-3),1.5-Math.abs(4*v-2),1.5-Math.abs(4*v-1)].map(c=>255*Math.min(1,Math.max(0,c)));
+    paint($('c3'),i=>jet(h[i]).map((c,j)=>.45*c+.55*base[4*i+j]));
+    say('Tamamlandı.');
+  }catch(e){say('Hata: '+e.message)}
+  busy(false);
+};
+
+// kutu çizimi
+let start=null;
+const pos=e=>{const r=$('box').getBoundingClientRect();return [(e.clientX-r.left)/r.width*224,(e.clientY-r.top)/r.height*224].map(v=>Math.max(0,Math.min(224,v)))};
+const redraw=()=>{const c=$('box').getContext('2d');c.drawImage($('c0'),0,0);if(box){c.strokeStyle='#ef4444';c.lineWidth=2;c.strokeRect(box[0],box[1],box[2]-box[0],box[3]-box[1])}};
+$('box').onpointerdown=e=>{if(!needImage())return;start=pos(e);$('box').setPointerCapture(e.pointerId)};
+$('box').onpointermove=e=>{if(!start)return;const p=pos(e);box=[Math.min(start[0],p[0]),Math.min(start[1],p[1]),Math.max(start[0],p[0]),Math.max(start[1],p[1])];redraw()};
+$('box').onpointerup=()=>start=null;
+
+$('run27').onclick=async()=>{
+  if(!needImage())return;
+  if(!box||box[2]-box[0]<4||box[3]-box[1]<4){say('Önce görselin üzerine bir kutu çizin.');return}
+  busy(true);say('Kanallar taranıyor…');await tf.nextFrame();
+  try{
+    const layer=$('dl').value,q=Math.min(.995,Math.max(.5,+$('q').value||.9));
+    const up=tf.tidy(()=>tf.image.resizeBilinear(run(X,0,idx(layer)),[224,224]));
+    const C=up.shape[3],data=await up.data();up.dispose();
+    const truth=new Uint8Array(224*224);
+    for(let y=0;y<224;y++)for(let x=0;x<224;x++)truth[y*224+x]=x>=box[0]&&x<box[2]&&y>=box[1]&&y<box[3]?1:0;
+    const res=[],m=new Float32Array(224*224);
+    for(let c=0;c<C;c++){
+      for(let i=0;i<m.length;i++)m[i]=data[i*C+c];
+      const th=m.slice().sort()[Math.floor(q*(m.length-1))];
+      let inter=0,uni=0;const mask=new Uint8Array(m.length);
+      for(let i=0;i<m.length;i++){mask[i]=m[i]>th?1:0;inter+=mask[i]&truth[i];uni+=mask[i]|truth[i]}
+      res.push({c,iou:uni?inter/uni:0,mask});
+      if(c%32===31){say(`Kanallar taranıyor… ${c+1}/${C}`);await tf.nextFrame()}
+    }
+    res.sort((a,b)=>b.iou-a.iou);
+    const base=$('c0').getContext('2d').getImageData(0,0,224,224).data;
+    $('dinfo').innerHTML=`${C} kanal tarandı. En iyi: <b>kanal ${res[0].c}, IoU = ${res[0].iou.toFixed(3)}</b> (0.04 eşiğini ${res[0].iou>.04?'geçiyor':'geçmiyor'}).`;
+    $('dgrid').innerHTML='';
+    for(const r of res.slice(0,4)){
+      const f=document.createElement('figure');f.innerHTML=`<canvas width="224" height="224"></canvas><figcaption>Kanal ${r.c} · IoU ${r.iou.toFixed(3)}</figcaption>`;
+      $('dgrid').append(f);paint(f.firstChild,i=>[0,1,2].map(j=>base[4*i+j]*(r.mask[i]?1:.2)));
+    }
+    say('Tamamlandı.');
+  }catch(e){say('Hata: '+e.message)}
+  busy(false);
+};
+
+$('runf').onclick=async()=>{
+  busy(true);
+  try{
+    const layer=$('fl').value,k=idx(layer),ch=Math.floor(+$('ch').value),sign=$('neg').checked?-1:1;
+    const C=tf.tidy(()=>run(tf.zeros([1,128,128,3]),0,k).shape[3]);
+    if(!(ch>=0&&ch<C)){say(`Bu katmanda kanal numarası 0 ile ${C-1} arasında olmalı.`);busy(false);return}
+    const grad=tf.grad(x=>run(x,0,k).gather([ch],3).mean().mul(sign));
+    let img=tf.randomNormal([1,128,128,3],0,.15);
+    for(let s=0;s<200;s++){
+      const next=tf.tidy(()=>{
+        const dx=Math.floor(Math.random()*9)-4,dy=Math.floor(Math.random()*9)-4;
+        const roll=(t,a,b)=>{const H=128,i=(a+H)%H,j=(b+H)%H;
+          let r=i?tf.concat([t.slice([0,H-i],[-1,i]),t.slice([0,0],[-1,H-i])],1):t;
+          return j?tf.concat([r.slice([0,0,H-j],[-1,-1,j]),r.slice([0,0,0],[-1,-1,H-j])],2):r};
+        const x=roll(img,dy,dx);
+        let g=grad(x);g=g.div(g.square().mean().sqrt().add(1e-8));
+        const blur=tf.avgPool(x,3,1,'same');
+        const y=x.add(g.mul(.03)).mul(.9).add(blur.mul(.1)).mul(.995).clipByValue(-1,1);
+        return roll(y,-dy,-dx);
+      });
+      img.dispose();img=next;
+      if(s%20===19){say(`Optimizasyon ${s+1}/200`);await tf.nextFrame()}
+    }
+    const d=tf.tidy(()=>{const {mean,variance}=tf.moments(img);return img.sub(mean).div(variance.sqrt().add(1e-8)).mul(.2).add(.5).clipByValue(0,1)}).dataSync();
+    img.dispose();paint($('fv'),i=>[255*d[3*i],255*d[3*i+1],255*d[3*i+2]]);
+    $('fvcap').textContent=`MobileNet v1 · ${layer} · kanal ${ch} (${sign>0?'pozitif':'negatif'})`;say('Tamamlandı.');
+  }catch(e){say('Hata: '+e.message)}
+  busy(false);
+};
+
+function drawFilters(){
+  const [w]=layers[idx('conv1')].getWeights(),[h,wd,,n]=w.shape,a=w.dataSync();
+  for(let f=0;f<n;f++){
+    const c=document.createElement('canvas');c.width=wd;c.height=h;c.style.cssText='width:64px;height:64px;image-rendering:pixelated';
+    const v=[];for(let i=0;i<h*wd;i++)v.push([0,1,2].map(k=>a[i*3*n+k*n+f]));
+    const lo=Math.min(...v.flat()),hi=Math.max(...v.flat());
+    paint(c,i=>v[i].map(x=>255*(x-lo)/(hi-lo+1e-8)));$('filters').append(c);
+  }
+}
+</script>
+</body>
+</html>
